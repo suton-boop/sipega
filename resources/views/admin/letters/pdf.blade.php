@@ -31,24 +31,16 @@
             $tglSurat = date('d F Y');
         }
 
-        // Hari & Tanggal Pelaksanaan
-        if ($letter->date_start && $letter->date_end) {
-            $start = \Carbon\Carbon::parse($letter->date_start);
-            $end = \Carbon\Carbon::parse($letter->date_end);
-            if ($start->format('Y-m-d') == $end->format('Y-m-d')) {
-                $hariTanggal = $start->translatedFormat('l, d F Y');
-            } else {
-                $hariTanggal = $start->translatedFormat('l') . ' - ' . $end->translatedFormat('l') . ', ' . $start->format('d') . ' s.d ' . $end->translatedFormat('d F Y');
-            }
-        } else {
-            $hariTanggal = '-';
-        }
+        // Hari & Tanggal Pelaksanaan (mendukung rentang berurutan, tanggal terpisah, dan override teks)
+        $hariTanggal = $letter->formatted_execution_dates;
+        $showParticipantDates = $letter->hasDifferentParticipantDates();
 
         // Hindari kata ganda "Kegiatan Kegiatan"
         $activityTitle = trim($letter->title);
         if (preg_match('/^kegiatan\s+/i', $activityTitle)) {
             $activityTitle = preg_replace('/^kegiatan\s+/i', '', $activityTitle);
         }
+        $activityTitle = rtrim(trim($activityTitle), " \t\n\r\0\x0B,.");
 
         // Bersihkan entitas HTML ganda pada lokasi kegiatan
         $cleanLocation = $letter->location;
@@ -351,7 +343,7 @@
                         <div style="font-size: 8pt; color: #444; margin-top: 2px;">{{ $letter->address }}</div>
                     @endif
                 </td>
-                <td>{{ $u->pivot->execution_dates ?? $hariTanggal }}</td>
+                <td>{{ $letter->getFormattedParticipantDates($u->pivot) }}</td>
                 <td>{{ $u->pivot->person_in_charge ?? ($letter->signatory_name ?? 'Dr. Jarwoko, M.Pd.') }}</td>
             </tr>
             @endforeach
@@ -411,7 +403,19 @@
         <thead>
             <tr>
                 <th width="4%">No.</th>
-                @if($letter->show_keterangan || $letter->st_model === 'model_5')
+                @php
+                    $showKetCol = $letter->show_keterangan || $letter->st_model === 'model_5';
+                @endphp
+                @if($showParticipantDates && $showKetCol)
+                    <th width="36%">Nama, NIP, Pangkat dan Golongan</th>
+                    <th width="22%">Jabatan</th>
+                    <th width="22%">Tanggal Pelaksanaan</th>
+                    <th width="16%">Keterangan</th>
+                @elseif($showParticipantDates)
+                    <th width="42%">Nama, NIP, Pangkat dan Golongan</th>
+                    <th width="30%">Jabatan</th>
+                    <th width="24%">Tanggal Pelaksanaan</th>
+                @elseif($showKetCol)
                     <th width="48%">Nama, NIP, Pangkat dan Golongan</th>
                     <th width="30%">Jabatan</th>
                     <th width="18%">Keterangan</th>
@@ -433,7 +437,12 @@
                 <td>
                     {{ $user->pivot->user_position ?? $user->position ?? 'Widyaprada Ahli Madya' }}
                 </td>
-                @if($letter->show_keterangan || $letter->st_model === 'model_5')
+                @if($showParticipantDates)
+                <td>
+                    {{ $letter->getFormattedParticipantDates($user->pivot) }}
+                </td>
+                @endif
+                @if($showKetCol)
                 <td style="text-align: center; font-weight: bold;">
                     {{ $user->pivot->keterangan ?? '-' }}
                 </td>
@@ -448,7 +457,15 @@
         @if($letter->purpose)
             {{ $letter->purpose }}
         @else
-            Untuk mengikuti Kegiatan {{ $activityTitle }}, yang akan dilaksanakan pada:
+            @php
+                $firstParticipant = $letter->users->first();
+                $firstRole = $firstParticipant ? ($firstParticipant->pivot->custom_role ?? null) : null;
+            @endphp
+            @if($firstRole === 'Narasumber')
+                Untuk menjadi Narasumber Kegiatan {{ $activityTitle }}, yang akan dilaksanakan pada:
+            @else
+                Untuk mengikuti Kegiatan {{ $activityTitle }}, yang akan dilaksanakan pada:
+            @endif
         @endif
     </div>
 
@@ -458,6 +475,13 @@
             <td width="10">:</td>
             <td>{{ $hariTanggal }}</td>
         </tr>
+        @if(!empty($letter->activity_date_text))
+        <tr>
+            <td>Tanggal Kegiatan</td>
+            <td>:</td>
+            <td>{{ $letter->activity_date_text }}</td>
+        </tr>
+        @endif
         <tr>
             <td>Tempat</td>
             <td>:</td>

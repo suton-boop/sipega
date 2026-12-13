@@ -561,4 +561,168 @@ class TukinController extends Controller
 
         return back()->with('success', 'Kelas Jabatan dan besaran Tukin berhasil diperbarui.');
     }
+
+    /**
+     * 1. Dashboard Tukin (Ringkasan Eksekutif / Pribadi)
+     */
+    public function dashboard(Request $request)
+    {
+        $user = auth()->user();
+        $canManage = self::canManageTukin($user);
+        $latestPeriod = TukinCalculation::max('period') ?: Carbon::now('Asia/Makassar')->format('Y-m');
+        $period = $request->get('period', $latestPeriod);
+
+        $isApproved = TukinCalculation::isPeriodApproved($period);
+        $approvalInfo = TukinCalculation::getPeriodApprovalInfo($period);
+
+        if ($canManage) {
+            $calculations = TukinCalculation::where('period', $period)->get();
+            $summary = [
+                'total_pegawai' => $calculations->count(),
+                'total_base' => $calculations->sum('base_amount'),
+                'total_deduction' => $calculations->sum('total_deduction'),
+                'total_tax' => $calculations->sum('tax_amount'),
+                'total_netto' => $calculations->sum('netto_amount'),
+                'pegawai_terpotong' => $calculations->where('total_penalty_percent', '>', 0)->count(),
+            ];
+            $gradeGroups = $calculations->groupBy('grade')->map(fn ($g) => [
+                'count' => $g->count(),
+                'netto' => $g->sum('netto_amount'),
+            ])->sortKeysDesc();
+            $myTukin = $user->calculateMonthlyTukin($period);
+            $myCalc = TukinCalculation::where('period', $period)
+                ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('nip', $user->nip))
+                ->first();
+
+            return view('tukin.dashboard', compact('user', 'canManage', 'period', 'isApproved', 'approvalInfo', 'summary', 'gradeGroups', 'myTukin', 'myCalc'));
+        }
+
+        $myCalc = TukinCalculation::where('period', $period)
+            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('nip', $user->nip))
+            ->first();
+        $myTukin = $user->calculateMonthlyTukin($period);
+        $recentHistory = TukinCalculation::where(fn ($q) => $q->where('user_id', $user->id)->orWhere('nip', $user->nip))
+            ->orderByDesc('period')
+            ->take(6)
+            ->get();
+
+        return view('tukin.dashboard', compact('user', 'canManage', 'period', 'isApproved', 'approvalInfo', 'myTukin', 'myCalc', 'recentHistory'));
+    }
+
+    /**
+     * 2. Komponen Potongan Tukin (Aturan Permendikdasmen 14/2025, Plafon Grade & Rincian Potongan)
+     */
+    public function komponen(Request $request)
+    {
+        $user = auth()->user();
+        $canManage = self::canManageTukin($user);
+        $period = $request->get('period', Carbon::now('Asia/Makassar')->format('Y-m'));
+
+        $tukinRules = TukinCalculatorService::getRules();
+        $rates = TukinCalculatorService::getRates();
+        $myTukin = $user->calculateMonthlyTukin($period);
+
+        return view('tukin.komponen', compact('user', 'canManage', 'period', 'tukinRules', 'rates', 'myTukin'));
+    }
+
+    /**
+     * 3. Rekapitulasi Tukin (Rekap Bulanan Satker untuk Pengelola / Rekap Tahunan Pegawai)
+     */
+    public function rekapitulasi(Request $request)
+    {
+        $user = auth()->user();
+        $canManage = self::canManageTukin($user);
+        $latestPeriod = TukinCalculation::max('period') ?: Carbon::now('Asia/Makassar')->format('Y-m');
+        $period = $request->get('period', $latestPeriod);
+        $year = $request->get('year', substr($period, 0, 4));
+        $q = trim((string) $request->get('q', ''));
+
+        if ($canManage) {
+            $query = TukinCalculation::where('period', $period)
+                ->orderByRaw('CAST(grade AS UNSIGNED) DESC')
+                ->orderBy('name', 'asc');
+            if ($q !== '') {
+                $query->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('nip', 'like', "%{$q}%"));
+            }
+            $calculations = $query->get();
+            $isApproved = TukinCalculation::isPeriodApproved($period);
+
+            return view('tukin.rekapitulasi', compact('user', 'canManage', 'period', 'year', 'q', 'calculations', 'isApproved'));
+        }
+
+        $yearlyRecords = TukinCalculation::where('period', 'like', "{$year}-%")
+            ->where(fn ($sub) => $sub->where('user_id', $user->id)->orWhere('nip', $user->nip))
+            ->orderBy('period', 'asc')
+            ->get()
+            ->keyBy('period');
+
+        return view('tukin.rekapitulasi', compact('user', 'canManage', 'period', 'year', 'q', 'yearlyRecords'));
+    }
+
+    /**
+     * 4. Riwayat Tukin (Histori Periode & Pencairan)
+     */
+    public function riwayat(Request $request)
+    {
+        $user = auth()->user();
+        $canManage = self::canManageTukin($user);
+
+        if ($canManage) {
+            $selectedUserId = $request->get('user_id');
+            $selectedUser = $selectedUserId ? User::find($selectedUserId) : null;
+
+            $periods = TukinCalculation::selectRaw('period, COUNT(*) as total_pegawai, SUM(base_amount) as total_base, SUM(total_deduction) as total_deduction, SUM(netto_amount) as total_netto')
+                ->groupBy('period')
+                ->orderByDesc('period')
+                ->get()
+                ->map(function ($row) {
+                    $row->is_approved = TukinCalculation::isPeriodApproved($row->period);
+                    $row->approval_info = TukinCalculation::getPeriodApprovalInfo($row->period);
+                    return $row;
+                });
+
+            $userHistory = $selectedUser
+                ? TukinCalculation::where(fn ($q) => $q->where('user_id', $selectedUser->id)->orWhere('nip', $selectedUser->nip))
+                    ->orderByDesc('period')
+                    ->get()
+                : collect();
+
+            $allPegawai = User::realPegawai()->orderBy('name')->get();
+
+            return view('tukin.riwayat', compact('user', 'canManage', 'periods', 'selectedUser', 'userHistory', 'allPegawai'));
+        }
+
+        $myHistory = TukinCalculation::where(fn ($q) => $q->where('user_id', $user->id)->orWhere('nip', $user->nip))
+            ->orderByDesc('period')
+            ->get()
+            ->map(function ($item) {
+                $item->period_approved = TukinCalculation::isPeriodApproved($item->period);
+                return $item;
+            });
+
+        return view('tukin.riwayat', compact('user', 'canManage', 'myHistory'));
+    }
+
+    /**
+     * 5. Laporan Tukin (Pusat Unduh Slip, Daftar Bayar, Rekap A3 & Excel)
+     */
+    public function laporan(Request $request)
+    {
+        $user = auth()->user();
+        $canManage = self::canManageTukin($user);
+        $latestPeriod = TukinCalculation::max('period') ?: Carbon::now('Asia/Makassar')->format('Y-m');
+        $period = $request->get('period', $latestPeriod);
+        $isApproved = TukinCalculation::isPeriodApproved($period);
+        $approvalInfo = TukinCalculation::getPeriodApprovalInfo($period);
+
+        $savedPeriods = TukinCalculation::select('period')
+            ->distinct()
+            ->orderByDesc('period')
+            ->pluck('period')
+            ->toArray();
+
+        $allPegawai = $canManage ? User::realPegawai()->orderBy('name')->get() : collect([$user]);
+
+        return view('tukin.laporan', compact('user', 'canManage', 'period', 'isApproved', 'approvalInfo', 'savedPeriods', 'allPegawai'));
+    }
 }

@@ -123,8 +123,13 @@ class LetterController extends Controller
             'sk_number' => 'nullable|string|max:150',
             'sk_date' => 'nullable|date',
             'title' => 'required|string|max:255',
-            'date_start' => 'required|date',
+            'execution_date_mode' => 'nullable|in:range,custom',
+            'date_start' => 'required_unless:execution_date_mode,custom|nullable|date',
             'date_end' => 'nullable|date|after_or_equal:date_start',
+            'execution_dates_list' => 'nullable|array',
+            'execution_dates_list.*' => 'nullable|date',
+            'activity_date_text' => 'nullable|string|max:255',
+            'custom_date_text' => 'nullable|string|max:255',
             'location' => 'required|string|max:255',
             'address' => 'nullable|string',
             'invitation_from' => 'nullable|string',
@@ -145,9 +150,15 @@ class LetterController extends Controller
             return back()->withErrors(['participants' => 'Model 1 khusus untuk surat tugas 1 orang. Untuk lebih dari 1 orang, gunakan Model 2, 4, atau 5.'])->withInput();
         }
 
-        // Validasi bentrok jadwal pegawai (irisan tanggal dengan surat Approved lain)
-        $participantUserIds = array_filter(array_column($request->participants, 'user_id'));
-        $conflicts = $this->getDutyConflicts($participantUserIds, $request->date_start, $request->date_end);
+        [$mode, $headerDates, $dateStart, $dateEnd] = $this->resolveHeaderDates($request);
+        if (empty($headerDates)) {
+            return back()->withErrors(['date_start' => 'Harap isi minimal 1 tanggal pelaksanaan surat tugas.'])->withInput();
+        }
+
+        // Bangun daftar tanggal per peserta untuk validasi bentrok akurat
+        $userTargetDates = $this->buildParticipantTargetDates($request->participants, $headerDates);
+        $participantUserIds = array_keys($userTargetDates);
+        $conflicts = $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, null, false, $headerDates, $userTargetDates);
         if (!empty($conflicts)) {
             $conflictErrors = [];
             foreach ($conflicts as $c) {
@@ -167,8 +178,12 @@ class LetterController extends Controller
             'sk_number' => $request->sk_number,
             'sk_date' => $request->sk_date,
             'title' => $request->title,
-            'date_start' => $request->date_start,
-            'date_end' => $request->date_end ?? $request->date_start,
+            'date_start' => $dateStart,
+            'date_end' => $dateEnd,
+            'execution_date_mode' => $mode,
+            'execution_dates_list' => $mode === 'custom' ? $headerDates : null,
+            'activity_date_text' => $request->filled('activity_date_text') ? trim((string) $request->activity_date_text) : null,
+            'custom_date_text' => $request->filled('custom_date_text') ? trim((string) $request->custom_date_text) : null,
             'location' => $request->location,
             'address' => $request->address,
             'basis' => $request->basis,
@@ -197,16 +212,27 @@ class LetterController extends Controller
             $rawGolongan = isset($p['golongan']) ? trim($p['golongan']) : null;
             $golongan = User::formatPangkatGolongan($rawGolongan) ?: $rawGolongan;
             $position = isset($p['position']) ? trim($p['position']) : null;
+            $customRole = $p['custom_role'] ?? null;
+            if ($request->st_model === 'model_1') {
+                $customRole = in_array($customRole, ['Narasumber', 'Mengikuti']) ? $customRole : 'Mengikuti';
+            }
+
+            $pDates = $this->resolveParticipantDates($p);
+            $execDateLabel = isset($p['execution_dates']) ? trim((string) $p['execution_dates']) : null;
+            if (empty($execDateLabel) && !empty($pDates)) {
+                $execDateLabel = Letter::formatIndonesianDateList($pDates, false);
+            }
 
             $pivotData[$userId] = [
                 'user_nip' => $nip,
                 'user_golongan' => $golongan,
                 'user_position' => $position,
-                'custom_role' => $p['custom_role'] ?? null,
+                'custom_role' => $customRole,
                 'keterangan' => $p['keterangan'] ?? null,
                 'city_destination' => $p['city_destination'] ?? null,
                 'venue' => $p['venue'] ?? null,
-                'execution_dates' => $p['execution_dates'] ?? null,
+                'execution_dates' => $execDateLabel ?: null,
+                'execution_dates_list' => !empty($pDates) ? json_encode($pDates) : null,
                 'person_in_charge' => $p['person_in_charge'] ?? null,
             ];
 
@@ -246,8 +272,13 @@ class LetterController extends Controller
             'sk_number' => 'nullable|string|max:150',
             'sk_date' => 'nullable|date',
             'title' => 'required|string|max:255',
-            'date_start' => 'required|date',
+            'execution_date_mode' => 'nullable|in:range,custom',
+            'date_start' => 'required_unless:execution_date_mode,custom|nullable|date',
             'date_end' => 'nullable|date|after_or_equal:date_start',
+            'execution_dates_list' => 'nullable|array',
+            'execution_dates_list.*' => 'nullable|date',
+            'activity_date_text' => 'nullable|string|max:255',
+            'custom_date_text' => 'nullable|string|max:255',
             'location' => 'required|string|max:255',
             'address' => 'nullable|string',
             'signatory_name' => 'nullable|string|max:150',
@@ -263,9 +294,15 @@ class LetterController extends Controller
             return back()->withErrors(['participants' => 'Model 1 khusus untuk surat tugas 1 orang. Untuk lebih dari 1 orang, gunakan Model 2, 4, atau 5.'])->withInput();
         }
 
-        // Validasi bentrok jadwal pegawai (irisan tanggal dengan surat Approved lain, kecualikan surat ini sendiri)
-        $participantUserIds = array_filter(array_column($request->participants, 'user_id'));
-        $conflicts = $this->getDutyConflicts($participantUserIds, $request->date_start, $request->date_end, $letter->id);
+        [$mode, $headerDates, $dateStart, $dateEnd] = $this->resolveHeaderDates($request);
+        if (empty($headerDates)) {
+            return back()->withErrors(['date_start' => 'Harap isi minimal 1 tanggal pelaksanaan surat tugas.'])->withInput();
+        }
+
+        // Validasi bentrok jadwal pegawai (kecualikan surat ini sendiri)
+        $userTargetDates = $this->buildParticipantTargetDates($request->participants, $headerDates);
+        $participantUserIds = array_keys($userTargetDates);
+        $conflicts = $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, $letter->id, false, $headerDates, $userTargetDates);
         if (!empty($conflicts)) {
             $conflictErrors = [];
             foreach ($conflicts as $c) {
@@ -281,8 +318,12 @@ class LetterController extends Controller
             'sk_number' => $request->sk_number,
             'sk_date' => $request->sk_date,
             'title' => $request->title,
-            'date_start' => $request->date_start,
-            'date_end' => $request->date_end ?? $request->date_start,
+            'date_start' => $dateStart,
+            'date_end' => $dateEnd,
+            'execution_date_mode' => $mode,
+            'execution_dates_list' => $mode === 'custom' ? $headerDates : null,
+            'activity_date_text' => $request->filled('activity_date_text') ? trim((string) $request->activity_date_text) : null,
+            'custom_date_text' => $request->filled('custom_date_text') ? trim((string) $request->custom_date_text) : null,
             'location' => $request->location,
             'address' => $request->address,
             'basis' => $request->basis,
@@ -315,16 +356,27 @@ class LetterController extends Controller
             $rawGolongan = isset($p['golongan']) ? trim($p['golongan']) : null;
             $golongan = User::formatPangkatGolongan($rawGolongan) ?: $rawGolongan;
             $position = isset($p['position']) ? trim($p['position']) : null;
+            $customRole = $p['custom_role'] ?? null;
+            if ($request->st_model === 'model_1') {
+                $customRole = in_array($customRole, ['Narasumber', 'Mengikuti']) ? $customRole : 'Mengikuti';
+            }
+
+            $pDates = $this->resolveParticipantDates($p);
+            $execDateLabel = isset($p['execution_dates']) ? trim((string) $p['execution_dates']) : null;
+            if (empty($execDateLabel) && !empty($pDates)) {
+                $execDateLabel = Letter::formatIndonesianDateList($pDates, false);
+            }
 
             $pivotData[$userId] = [
                 'user_nip' => $nip,
                 'user_golongan' => $golongan,
                 'user_position' => $position,
-                'custom_role' => $p['custom_role'] ?? null,
+                'custom_role' => $customRole,
                 'keterangan' => $p['keterangan'] ?? null,
                 'city_destination' => $p['city_destination'] ?? null,
                 'venue' => $p['venue'] ?? null,
-                'execution_dates' => $p['execution_dates'] ?? null,
+                'execution_dates' => $execDateLabel ?: null,
+                'execution_dates_list' => !empty($pDates) ? json_encode($pDates) : null,
                 'person_in_charge' => $p['person_in_charge'] ?? null,
             ];
 
@@ -347,12 +399,24 @@ class LetterController extends Controller
         $letter = Letter::with('users')->findOrFail($id);
 
         // Verifikasi ketat tidak ada bentrok sebelum di-approve
+        $headerDates = $letter->getExecutionDatesForUser(null);
+        $userTargetDates = [];
+        foreach ($letter->users as $u) {
+            $userTargetDates[$u->id] = $letter->getExecutionDatesForUser($u->id);
+        }
+        $allFlatDates = !empty($userTargetDates) ? array_values(array_unique(array_merge(...array_values($userTargetDates)))) : $headerDates;
+        $minDate = !empty($allFlatDates) ? min($allFlatDates) : $letter->date_start->format('Y-m-d');
+        $maxDate = !empty($allFlatDates) ? max($allFlatDates) : ($letter->date_end ? $letter->date_end->format('Y-m-d') : $minDate);
+
         $participantUserIds = $letter->users->pluck('id')->toArray();
         $conflicts = $this->getDutyConflicts(
             $participantUserIds,
-            $letter->date_start->format('Y-m-d'),
-            $letter->date_end ? $letter->date_end->format('Y-m-d') : null,
-            $letter->id
+            $minDate,
+            $maxDate,
+            $letter->id,
+            false,
+            $headerDates,
+            $userTargetDates
         );
 
         if (!empty($conflicts)) {
@@ -395,16 +459,21 @@ class LetterController extends Controller
     public function checkConflicts(Request $request)
     {
         $request->validate([
-            'date_start' => 'required|date',
+            'execution_date_mode' => 'nullable|in:range,custom',
+            'date_start' => 'required_unless:execution_date_mode,custom|nullable|date',
             'date_end' => 'nullable|date',
+            'execution_dates_list' => 'nullable|array',
+            'execution_dates_list.*' => 'nullable|date',
             'exclude_letter_id' => 'nullable|integer',
         ]);
 
-        $dateStart = $request->date_start;
-        $dateEnd = $request->date_end ?? $dateStart;
-        $excludeId = $request->exclude_letter_id;
+        [$mode, $headerDates, $dateStart, $dateEnd] = $this->resolveHeaderDates($request);
+        if (empty($headerDates)) {
+            return response()->json(['success' => true, 'conflicts' => []]);
+        }
 
-        $conflicts = $this->getDutyConflicts([], $dateStart, $dateEnd, $excludeId, true);
+        $excludeId = $request->exclude_letter_id;
+        $conflicts = $this->getDutyConflicts([], $dateStart, $dateEnd, $excludeId, true, $headerDates);
 
         return response()->json([
             'success' => true,
@@ -412,14 +481,85 @@ class LetterController extends Controller
         ]);
     }
 
-    protected function getDutyConflicts(array $userIds, string $dateStart, ?string $dateEnd, ?int $excludeLetterId = null, bool $allBusy = false): array
+    protected function resolveHeaderDates(Request $request): array
     {
+        $mode = $request->input('execution_date_mode', 'range') === 'custom' ? 'custom' : 'range';
+
+        if ($mode === 'custom') {
+            $dates = Letter::normalizeDateArray($request->input('execution_dates_list', []));
+            if (empty($dates) && $request->filled('date_start')) {
+                $dates = Letter::expandDateRange($request->date_start, $request->date_end);
+            }
+            $dateStart = !empty($dates) ? min($dates) : date('Y-m-d');
+            $dateEnd = !empty($dates) ? max($dates) : $dateStart;
+
+            return [$mode, $dates, $dateStart, $dateEnd];
+        }
+
+        $dateStart = $request->date_start;
+        $dateEnd = $request->date_end ?? $dateStart;
+        $dates = Letter::expandDateRange($dateStart, $dateEnd);
+
+        return [$mode, $dates, $dateStart, $dateEnd];
+    }
+
+    protected function resolveParticipantDates(array $participant): array
+    {
+        $dates = Letter::normalizeDateArray($participant['execution_dates_list'] ?? []);
+        if (empty($dates) && !empty($participant['date_start'])) {
+            $dates = Letter::expandDateRange(
+                $participant['date_start'],
+                $participant['date_end'] ?? $participant['date_start']
+            );
+        }
+
+        return $dates;
+    }
+
+    protected function buildParticipantTargetDates(array $participants, array $headerDates): array
+    {
+        $map = [];
+        foreach ($participants as $p) {
+            $uid = $p['user_id'] ?? null;
+            if (!$uid) {
+                continue;
+            }
+            $pDates = $this->resolveParticipantDates($p);
+            $map[(int) $uid] = !empty($pDates) ? $pDates : $headerDates;
+        }
+        return $map;
+    }
+
+    protected function getDutyConflicts(
+        array $userIds,
+        string $dateStart,
+        ?string $dateEnd,
+        ?int $excludeLetterId = null,
+        bool $allBusy = false,
+        ?array $headerDates = null,
+        array $userTargetDates = []
+    ): array {
         \Carbon\Carbon::setLocale('id');
         $dateEnd = $dateEnd ?? $dateStart;
+        $headerDates = $headerDates ?: Letter::expandDateRange($dateStart, $dateEnd);
+
+        $allTargetDates = $headerDates;
+        foreach ($userTargetDates as $uDates) {
+            $allTargetDates = array_merge($allTargetDates, $uDates);
+        }
+        $allTargetDates = array_values(array_unique($allTargetDates));
+        $minTarget = !empty($allTargetDates) ? min($allTargetDates) : $dateStart;
+        $maxTarget = !empty($allTargetDates) ? max($allTargetDates) : $dateEnd;
 
         $query = Letter::where('status', 'Approved')
-            ->where('date_start', '<=', $dateEnd)
-            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$dateStart])
+            ->where(function ($q) use ($minTarget, $maxTarget) {
+                $q->where(function ($sub) use ($minTarget, $maxTarget) {
+                    $sub->where('date_start', '<=', $maxTarget)
+                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$minTarget]);
+                })->orWhereHas('users', function ($u) {
+                    $u->whereNotNull('letter_user.execution_dates_list');
+                });
+            })
             ->with('users');
 
         if ($excludeLetterId) {
@@ -436,20 +576,22 @@ class LetterController extends Controller
         $conflicts = [];
 
         foreach ($approvedLetters as $approved) {
-            $start = \Carbon\Carbon::parse($approved->date_start);
-            $end = \Carbon\Carbon::parse($approved->date_end ?? $approved->date_start);
-            if ($start->format('Y-m-d') === $end->format('Y-m-d')) {
-                $dateText = $start->translatedFormat('d F Y');
-            } else {
-                $dateText = $start->translatedFormat('d') . ' s.d ' . $end->translatedFormat('d F Y');
-            }
-
             foreach ($approved->users as $u) {
                 if (!$allBusy && !in_array($u->id, $userIds)) {
                     continue;
                 }
 
+                $targetForUser = $userTargetDates[$u->id] ?? $headerDates;
+                $approvedForUser = $approved->getExecutionDatesForUser($u->id);
+                $overlap = array_values(array_intersect($targetForUser, $approvedForUser));
+
+                if (empty($overlap)) {
+                    continue;
+                }
+
                 if (!isset($conflicts[$u->id])) {
+                    $dateText = $approved->getFormattedParticipantDates($u->pivot);
+
                     $conflicts[$u->id] = [
                         'user_id' => $u->id,
                         'user_name' => $u->name,
@@ -459,6 +601,7 @@ class LetterController extends Controller
                         'title' => $approved->title,
                         'location' => $approved->location ?? '-',
                         'date_range' => $dateText,
+                        'overlap_dates' => $overlap,
                         'date_start' => $approved->date_start ? $approved->date_start->format('Y-m-d') : '',
                         'date_end' => $approved->date_end ? $approved->date_end->format('Y-m-d') : ($approved->date_start ? $approved->date_start->format('Y-m-d') : ''),
                     ];

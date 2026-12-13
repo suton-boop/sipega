@@ -21,6 +21,10 @@ use App\Http\Controllers\TravelReportController;
 use App\Http\Controllers\EmployeeReportController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MikController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ArchiveController;
+use App\Http\Controllers\ToolsController;
+use App\Http\Controllers\NotulenController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page: Korporat & Institusional (SIPEGA-Elite)
@@ -146,8 +150,14 @@ Route::get('/storage/agendas/{filename}', function ($filename) {
 })->where('filename', '.*');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    // DASHBOARD Core SIPEGA
+    // DASHBOARD Core SIPEGA & 01. HOME
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::prefix('home')->name('home.')->group(function () {
+        Route::get('/notifikasi', [HomeController::class, 'notifications'])->name('notifications');
+        Route::get('/pengumuman', [HomeController::class, 'announcements'])->name('announcements');
+        Route::post('/pengumuman', [HomeController::class, 'storeAnnouncement'])->name('announcements.store');
+        Route::delete('/pengumuman/{id}', [HomeController::class, 'destroyAnnouncement'])->name('announcements.destroy');
+    });
 
     // MODULE SMART PENGATURAN & ATURAN REGULASI
     Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
@@ -187,6 +197,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/tukin/hitung', [TukinController::class, 'index']);
     Route::prefix('tukin')->name('tukin.')->group(function () {
         Route::get('/', [TukinController::class, 'index'])->name('index');
+        Route::get('/dashboard', [TukinController::class, 'dashboard'])->name('dashboard');
+        Route::get('/komponen-potongan', [TukinController::class, 'komponen'])->name('komponen');
+        Route::get('/rekapitulasi', [TukinController::class, 'rekapitulasi'])->name('rekapitulasi');
+        Route::get('/riwayat', [TukinController::class, 'riwayat'])->name('riwayat');
+        Route::get('/laporan', [TukinController::class, 'laporan'])->name('laporan');
         Route::get('/pegawai', [TukinController::class, 'myTukin'])->name('pegawai');
         Route::get('/saya', [TukinController::class, 'myTukin'])->name('my');
         Route::post('/recalculate', [TukinController::class, 'recalculate'])->name('recalculate');
@@ -209,6 +224,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // SISTEM PRESENSI (Antarmuka Rapat & Kedisiplinan)
     Route::get('/attendance', [MeetingController::class, 'index'])->name('attendance.index');
     Route::post('/attendance/check-in', [MeetingController::class, 'checkIn'])->name('attendance.check-in');
+    Route::get('/presensi/harian', [AttendanceController::class, 'daily'])->name('attendance.daily');
+    Route::get('/presensi/log', [AttendanceController::class, 'log'])->name('attendance.log');
+    Route::get('/presensi/rekapitulasi', [AttendanceController::class, 'summary'])->name('attendance.summary');
     
     // REKAP KEHADIRAN PERORANGAN (Sesuai Contoh Excel & Cetak PDF)
     Route::get('/attendance/recap/{id?}', [AttendanceController::class, 'recap'])->name('attendance.recap');
@@ -263,10 +281,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // REKAP DINAS LUAR (External & Internal)
     Route::get('/recap/travel', [TravelRecapController::class, 'index'])->name('travel.recap');
 
-    // RAPORT & CAPAIAN PEGAWAI (Console)
+    // RAPORT & CAPAIAN PEGAWAI (Console & Rincian Harian)
     Route::get('/recap/performance', [EmployeeReportController::class, 'index'])->name('performance.recap');
     Route::post('/recap/performance/recalculate', [EmployeeReportController::class, 'recalculate'])->name('performance.recalculate');
     Route::get('/recap/performance/pdf', [EmployeeReportController::class, 'exportPdf'])->name('performance.pdf');
+    Route::get('/kinerja/performa-harian', [EmployeeReportController::class, 'dailyHistory'])->name('performance.daily');
 
     // SIMULASI SURAT TUGAS (Console Perencanaan Tugas)
     Route::get('/duty-simulation', [DutySimulationController::class, 'index'])->name('duty-simulation.index');
@@ -299,16 +318,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/evidence/{itemId}', [\App\Http\Controllers\EvidenceController::class, 'update'])->name('evidence.update');
     Route::get('/evidence/download/pdf', [\App\Http\Controllers\EvidenceController::class, 'downloadPdf'])->name('evidence.download');
 
-    // PUSAT DOKUMEN FISIK
+    // PUSAT DOKUMEN FISIK & 02. ARSIP
     Route::get('/my-documents', [\App\Http\Controllers\UserDocumentController::class, 'index'])->name('documents.index');
+    Route::prefix('arsip')->name('arsip.')->group(function () {
+        Route::get('/pribadi', [ArchiveController::class, 'pribadi'])->name('pribadi');
+        Route::get('/surat', [ArchiveController::class, 'surat'])->name('surat');
+        Route::get('/kepegawaian', [ArchiveController::class, 'kepegawaian'])->name('kepegawaian');
+        Route::get('/kedinasan', [ArchiveController::class, 'kedinasan'])->name('kedinasan');
+        Route::get('/pencarian', [ArchiveController::class, 'pencarian'])->name('pencarian');
+    });
 
     // PROFILE
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // QR CODE GENERATOR (Layanan Mandiri)
+    // 07. TOOLS DIGITAL (Pembuat QR Code, Notulen & Drive Pegawai)
     Route::get('/qrcode', [\App\Http\Controllers\QRCodeController::class, 'index'])->name('qrcode.index');
+    Route::get('/tools/drive-pegawai', [ToolsController::class, 'drivePegawai'])->name('tools.drive');
+    Route::prefix('tools/notulen')->name('tools.notulen.')->group(function () {
+        Route::get('/', [NotulenController::class, 'index'])->name('index');
+        Route::get('/create', [NotulenController::class, 'create'])->name('create');
+        Route::post('/generate', [NotulenController::class, 'generate'])->name('generate');
+        Route::post('/', [NotulenController::class, 'store'])->name('store');
+        Route::get('/{notulen}', [NotulenController::class, 'show'])->name('show');
+        Route::get('/{notulen}/edit', [NotulenController::class, 'edit'])->name('edit');
+        Route::put('/{notulen}', [NotulenController::class, 'update'])->name('update');
+        Route::delete('/{notulen}', [NotulenController::class, 'destroy'])->name('destroy');
+        Route::get('/{notulen}/pdf', [NotulenController::class, 'downloadPdf'])->name('pdf');
+        Route::get('/{notulen}/audio', [NotulenController::class, 'streamAudio'])->name('audio');
+    });
 
     // MODUL LAPORAN PERJALANAN DINAS (Laporan Perjadin / Dinas Luar)
     Route::get('/travel-reports/{id}/pdf', [TravelReportController::class, 'downloadPdf'])->name('travel-reports.pdf');

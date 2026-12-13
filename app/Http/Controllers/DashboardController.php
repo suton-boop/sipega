@@ -98,6 +98,12 @@ class DashboardController extends Controller
                 'recent_logs' => $myMonthlyLogs->take(10),
             ];
 
+            $perfService = new \App\Services\PerformanceService();
+            $perfToday = Carbon::today('Asia/Makassar')->format('Y-m-d');
+            $todayPerformance = $perfService->calculateForUser($user, $perfToday);
+            $dailyTimeline = $perfService->getDailyTimelineForUser($user);
+            $miniChartDays = array_slice($dailyTimeline['chart_days'] ?? [], -14);
+
             return view('dashboard.pegawai', compact(
                 'user',
                 'top5Highest',
@@ -105,7 +111,10 @@ class DashboardController extends Controller
                 'myAssignmentsCount',
                 'upcomingMeetings',
                 'todayLog',
-                'myAttendanceSummary'
+                'myAttendanceSummary',
+                'todayPerformance',
+                'dailyTimeline',
+                'miniChartDays'
             ));
         }
     }

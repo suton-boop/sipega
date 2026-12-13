@@ -191,7 +191,7 @@ class UserController extends Controller
         }
 
         $service = new \App\Services\PerformanceService();
-        $users = User::all();
+        $users = User::realPegawai()->get();
         
         foreach ($users as $user) {
             $service->updateScore($user);

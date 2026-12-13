@@ -859,16 +859,7 @@ class AgendaController extends Controller
 
         $employee = $agenda->user;
         if ($employee && $employee->isRealPegawai()) {
-            $avgScore = DailyAgenda::where('user_id', $employee->id)
-                ->whereNotNull('leader_rating')
-                ->avg('leader_rating');
-                
-            if ($avgScore) {
-                $employee->update([
-                    'performance_score' => $avgScore,
-                    'performance_color' => $avgScore >= 80 ? 'Hijau' : ($avgScore >= 60 ? 'Kuning' : 'Merah')
-                ]);
-            }
+            (new \App\Services\PerformanceService())->updateScore($employee);
         }
 
         return back()->with('success', 'Penilaian SIPEGA berhasil disimpan. Skor pegawai telah diperbarui otomatis.');
@@ -912,16 +903,7 @@ class AgendaController extends Controller
 
                 $employee = $agenda->user;
                 if ($employee && $employee->isRealPegawai()) {
-                    $avgScore = DailyAgenda::where('user_id', $employee->id)
-                        ->whereNotNull('leader_rating')
-                        ->avg('leader_rating');
-                        
-                    if ($avgScore) {
-                        $employee->update([
-                            'performance_score' => $avgScore,
-                            'performance_color' => $avgScore >= 80 ? 'Hijau' : ($avgScore >= 60 ? 'Kuning' : 'Merah')
-                        ]);
-                    }
+                    (new \App\Services\PerformanceService())->updateScore($employee);
                 }
                 $evaluatedCount++;
             }

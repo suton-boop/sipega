@@ -186,16 +186,19 @@ class TukinCalculatorService
 
         $approvedLetters = $user->letters()
             ->where('status', 'Approved')
-            ->where('date_start', '<=', $endOfMonth->toDateString())
-            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()])
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->where(function ($sub) use ($startOfMonth, $endOfMonth) {
+                    $sub->where('date_start', '<=', $endOfMonth->toDateString())
+                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()]);
+                })->orWhereNotNull('letter_user.execution_dates_list');
+            })
             ->get();
 
         foreach ($approvedLetters as $al) {
-            $cur = Carbon::parse($al->date_start);
-            $end = Carbon::parse($al->date_end ?? $al->date_start);
-            while ($cur->lte($end)) {
-                $activeAssignmentDays[] = $cur->toDateString();
-                $cur->addDay();
+            foreach ($al->getExecutionDatesForUser($user->id) as $dStr) {
+                if ($dStr >= $startOfMonth->toDateString() && $dStr <= $endOfMonth->toDateString()) {
+                    $activeAssignmentDays[] = $dStr;
+                }
             }
         }
         $activeAssignmentDays = array_values(array_unique($activeAssignmentDays));

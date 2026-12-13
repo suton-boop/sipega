@@ -1,41 +1,435 @@
-<nav x-data="{ open: false }" class="bg-sipega-navy border-b border-sipega-navy/20 shadow-xl">
+<style>
+    .sipega-brand-subtitle {
+        display: none;
+    }
+    @media (min-width: 1536px) {
+        .sipega-brand-subtitle {
+            display: block;
+        }
+    }
+    .glass-nav-shell {
+        position: relative;
+        z-index: 9999;
+        background: linear-gradient(180deg, #0b1528 0%, #0f1e38 100%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 6px 24px rgba(2, 6, 23, 0.24);
+    }
+    .sipega-nav-container {
+        max-width: 1520px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+    }
+    .sipega-nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 76px;
+        padding: 8px 0;
+        gap: 16px;
+    }
+    .sipega-nav-left {
+        display: flex;
+        align-items: center;
+        flex: 1 1 0%;
+        min-width: 0;
+    }
+    .glass-pill-dock {
+        position: relative;
+        z-index: 9999;
+        display: none;
+        max-width: 100%;
+        background: rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 9999px;
+        padding: 5px;
+        margin-left: 18px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    @media (min-width: 640px) {
+        .glass-pill-dock {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+    }
+    .glass-pill-slider {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        opacity: 0;
+        z-index: 0;
+        border-radius: 9999px;
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.92) 0%, rgba(29, 78, 216, 0.96) 100%);
+        border: 1px solid rgba(191, 219, 254, 0.28);
+        box-shadow: 0 2px 12px rgba(29, 78, 216, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        pointer-events: none;
+    }
+    .glass-pill-slider.is-ready {
+        transition: left 0.16s cubic-bezier(0.2, 0.9, 0.3, 1),
+                    top 0.16s cubic-bezier(0.2, 0.9, 0.3, 1),
+                    width 0.16s cubic-bezier(0.2, 0.9, 0.3, 1),
+                    height 0.16s cubic-bezier(0.2, 0.9, 0.3, 1),
+                    opacity 0.12s ease;
+    }
+    .glass-pill-btn {
+        position: relative;
+        z-index: 1;
+        border-radius: 9999px;
+        padding: 8px 14px;
+        font-size: 13.5px;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        line-height: 1.25;
+        color: rgba(226, 232, 240, 0.8);
+        transition: color 0.16s ease, transform 0.14s ease;
+    }
+    .glass-pill-btn:hover,
+    .glass-pill-btn[data-nav-active="true"] {
+        color: #ffffff;
+    }
+    .glass-pill-btn:active {
+        transform: scale(0.98);
+    }
+    .sipega-user-meta {
+        display: none;
+    }
+    @media (min-width: 768px) {
+        .sipega-user-meta {
+            display: block;
+            line-height: 1.25;
+        }
+    }
+    .sipega-user-name {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #f1f5f9;
+        max-width: 155px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .sipega-user-role {
+        display: block;
+        font-size: 11px;
+        font-weight: 500;
+        color: #94a3b8;
+        max-width: 155px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .sipega-user-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 10px 5px 5px;
+        border-radius: 9999px;
+        transition: background-color 0.16s ease;
+    }
+    .sipega-user-trigger:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+    }
+    .sipega-user-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: #eff6ff;
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.38), rgba(30, 64, 175, 0.55));
+        border: 1px solid rgba(147, 197, 253, 0.32);
+        flex-shrink: 0;
+    }
+</style>
+
+<nav x-data="{ open: false }" class="glass-nav-shell">
     <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between h-20">
-            <div class="flex">
+    <div class="sipega-nav-container">
+        <div class="sipega-nav-row">
+            <div class="sipega-nav-left">
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-                        <x-application-logo class="block h-10 w-auto fill-current text-white" />
-                        <div class="hidden lg:block border-l border-white/20 pl-4">
-                            <h1 class="text-white font-black text-xl tracking-tighter leading-none italic">SIPEGA<span class="text-sipega-orange font-bold uppercase text-[8px] ml-1 tracking-widest not-italic">Elite</span></h1>
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
+                        <x-application-logo class="block h-9 w-auto fill-current text-white" />
+                        <div class="sipega-brand-subtitle border-l border-white/15 pl-3">
+                            <div class="text-white font-bold tracking-tight leading-none" style="font-size: 16px;">SIPEGA</div>
+                            <div class="font-medium tracking-wider uppercase mt-0.5" style="font-size: 10px; color: rgba(148, 163, 184, 0.9);">BPMP Kaltim</div>
                         </div>
                     </a>
                 </div>
 
-                <!-- Navigation Links (Menu Utama) -->
-                <div class="hidden space-x-1 sm:-my-px sm:ms-8 sm:flex items-center">
-                    <!-- 1. HOME -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_home'))
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" class="text-[10px] font-black uppercase tracking-[0.2em] px-3.5 text-white/70 hover:text-white transition-all">
-                        {{ __('Home') }}
-                    </x-nav-link>
-                    @endif
+                <!-- Navigation Links (Menu Utama: Executive Glass Pill + Sliding Indicator) -->
+                <div id="sipegaPillDock"
+                     x-data="glassPillNav()"
+                     class="glass-pill-dock">
+                    <div id="sipegaPillSlider" class="glass-pill-slider"></div>
 
-                    <!-- 2. MIK (MONITORING IZIN KARYAWAN) -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_mik'))
-                    <x-dropdown align="right" width="64">
+                    <!-- 01. HOME (3 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_home'))
+                    <x-dropdown align="left" width="64">
                         <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-blue-300 hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('mik.*') ? 'text-white bg-blue-600/30 rounded-full border border-blue-400/40 shadow-sm' : '' }}">
-                                <span class="flex items-center gap-1.5">
-                                    <span>🏢</span>
-                                    <span>MiK</span>
-                                </span>
-                                <svg class="ms-1.5 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            <button data-nav-active="{{ request()->routeIs('dashboard', 'home.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('dashboard', 'home.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Home</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                             </button>
                         </x-slot>
                         <x-slot name="content">
-                            <!-- Section: MiK (Izin Keluar) -->
+                            <div class="px-4 py-2 text-[8px] font-black text-sipega-navy uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-slate-50">
+                                <span>01. Home</span>
+                                <span class="text-[7px] bg-sipega-navy text-white px-1.5 py-0.5 rounded font-black">BERANDA</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_dashboard', 'menu_home'))
+                            <x-dropdown-link :href="route('dashboard')" class="text-[11px] font-bold py-2 text-sipega-navy flex items-center justify-between">
+                                <span>Dashboard</span>
+                                <span class="text-[8px] bg-sipega-navy text-white px-2 py-0.5 rounded-full font-black">UTAMA</span>
+                            </x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_notifications', 'menu_home'))
+                            <x-dropdown-link :href="route('home.notifications')" class="text-[11px] font-bold py-2 flex items-center justify-between">
+                                <span>Notifikasi</span>
+                                <span class="text-[8px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">INFO</span>
+                            </x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_announcements', 'menu_home'))
+                            <x-dropdown-link :href="route('home.announcements')" class="text-[11px] font-bold py-2 flex items-center justify-between">
+                                <span>Pengumuman</span>
+                                <span class="text-[8px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">RESMI</span>
+                            </x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 02. ARSIP (5 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_arsip'))
+                    <x-dropdown align="left" width="64">
+                        <x-slot name="trigger">
+                            <button data-nav-active="{{ request()->routeIs('arsip.*', 'documents.index') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('arsip.*', 'documents.index') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Arsip</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-sipega-navy uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-slate-50">
+                                <span>02. Arsip</span>
+                                <span class="text-[7px] bg-sipega-orange text-white px-1.5 py-0.5 rounded font-black">DOKUMEN</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_pribadi', 'menu_arsip'))
+                            <x-dropdown-link :href="route('arsip.pribadi')" class="text-[11px] font-bold py-2 text-sipega-navy">Arsip Pribadi</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_surat', 'menu_arsip'))
+                            <x-dropdown-link :href="route('arsip.surat')" class="text-[11px] font-bold py-2">Arsip Surat</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_kepegawaian', 'menu_arsip'))
+                            <x-dropdown-link :href="route('arsip.kepegawaian')" class="text-[11px] font-bold py-2">Arsip Kepegawaian</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_kedinasan', 'menu_arsip'))
+                            <x-dropdown-link :href="route('arsip.kedinasan')" class="text-[11px] font-bold py-2">Arsip Kedinasan</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_pencarian', 'menu_arsip'))
+                            <x-dropdown-link :href="route('arsip.pencarian')" class="text-[11px] font-bold py-2 border-t border-gray-50 text-sipega-orange">Pencarian Arsip</x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 03. KINERJA (4 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_kinerja'))
+                    <x-dropdown align="left" width="64">
+                        <x-slot name="trigger">
+                            <button data-nav-active="{{ request()->routeIs('agenda.*', 'evidence.*', 'schedules.*', 'performance.daily') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('agenda.*', 'evidence.*', 'schedules.*', 'performance.daily') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Kinerja</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-gray-500 uppercase tracking-widest border-b border-gray-50 mb-1 bg-slate-50">03. Kinerja (SKP & RHK)</div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
+                            <x-dropdown-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" class="text-[11px] font-bold py-2.5 flex items-center justify-between text-sipega-navy hover:bg-slate-50">
+                                <span class="flex items-center gap-1.5">
+                                    <span>🎯</span> Kelola RHK
+                                </span>
+                                @if(auth()->check())
+                                    <span class="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                                        {{ auth()->user()->rhks->count() }}
+                                    </span>
+                                @endif
+                            </x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
+                            <x-dropdown-link :href="route('agenda.index')" class="text-[11px] font-bold py-2.5">Agenda dan Realisasi</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
+                            <x-dropdown-link :href="route('evidence.index')" class="text-[11px] font-bold py-2.5 text-sipega-navy bg-sipega-orange/5">Bukti Fisik SKP</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_individu', 'menu_kinerja'))
+                            <x-dropdown-link :href="route('schedules.index')" class="text-[11px] font-bold py-2.5">Agenda Individu</x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 04. PRESENSI (4 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
+                    <x-dropdown align="left" width="64">
+                        <x-slot name="trigger">
+                            <button data-nav-active="{{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.summary', 'admin.meetings.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.summary', 'admin.meetings.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Presensi</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-sky-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-sky-50/60">
+                                <span>04. Presensi</span>
+                                <span class="text-[7px] bg-sky-600 text-white px-1.5 py-0.5 rounded font-black">ABSENSI</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_harian', 'menu_presensi'))
+                            <x-dropdown-link :href="route('attendance.daily')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-sky-50">Presensi Harian</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_log', 'menu_presensi'))
+                            <x-dropdown-link :href="route('attendance.log')" class="text-[11px] font-bold py-2">Log Presensi</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
+                            <x-dropdown-link :href="route('attendance.index')" class="text-[11px] font-bold py-2">Presensi Rapat / Kegiatan</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_rekap', 'menu_presensi'))
+                            <x-dropdown-link :href="route('attendance.summary')" class="text-[11px] font-bold py-2 border-t border-gray-50">Rekapitulasi Presensi</x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 05. PRESENSI & KEDINASAN (3 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_presensi_kedinasan'))
+                    <x-dropdown align="left" width="64">
+                        <x-slot name="trigger">
+                            <button title="05. Presensi &amp; Kedinasan"
+                                    data-nav-active="{{ request()->routeIs('attendance.recap', 'letters.*', 'travel-reports.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('attendance.recap', 'letters.*', 'travel-reports.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Kedinasan</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-cyan-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-cyan-50/60">
+                                <span>05. Presensi &amp; Kedinasan</span>
+                                <span class="text-[7px] bg-cyan-600 text-white px-1.5 py-0.5 rounded font-black">DINAS</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_laporan_harian', 'menu_presensi_kedinasan'))
+                            <x-dropdown-link :href="route('attendance.recap')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-sky-50 flex items-center justify-between">
+                                <span>Laporan Harian (Log Presensi)</span>
+                                <span class="text-[8px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-black">LOG</span>
+                            </x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_letters', 'menu_presensi_kedinasan'))
+                            <x-dropdown-link :href="route('letters.index')" class="text-[11px] font-bold py-2">SK &amp; Surat Tugas</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_travel', 'menu_presensi_kedinasan'))
+                            <x-dropdown-link :href="route('travel-reports.index')" class="text-[11px] font-bold py-2 text-sipega-navy bg-sipega-orange/5 flex items-center justify-between">
+                                <span>Laporan Perjalanan Dinas</span>
+                                <span class="text-[8px] bg-sipega-orange text-white px-2 py-0.5 rounded-full font-black">LAPORAN</span>
+                            </x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 06. TUNJANGAN KINERJA (TUKIN) (6 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_tukin'))
+                    <x-dropdown align="right" width="64">
+                        <x-slot name="trigger">
+                            <button title="06. Tunjangan Kinerja (Tukin)"
+                                    data-nav-active="{{ request()->routeIs('tukin.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('tukin.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Tukin</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-emerald-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-emerald-50/60">
+                                <span>06. Tunjangan Kinerja (Tukin)</span>
+                                <span class="text-[7px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">14/2025</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_dashboard', 'menu_tukin'))
+                            <x-dropdown-link :href="route('tukin.dashboard')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-emerald-50">Dashboard Tukin</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_perhitungan', 'menu_tukin'))
+                                @if(auth()->user() && auth()->user()->role !== 'Pegawai' && auth()->user()->canManageTukin())
+                                    <x-dropdown-link :href="route('tukin.index')" class="text-[11px] font-bold py-2 text-emerald-900 bg-emerald-50/70 hover:bg-emerald-100">Perhitungan Tukin</x-dropdown-link>
+                                @else
+                                    <x-dropdown-link :href="route('tukin.pegawai')" class="text-[11px] font-bold py-2 text-emerald-900 hover:bg-emerald-50">Perhitungan Tukin</x-dropdown-link>
+                                @endif
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_komponen', 'menu_tukin'))
+                            <x-dropdown-link :href="route('tukin.komponen')" class="text-[11px] font-bold py-2">Komponen Potongan</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_rekapitulasi', 'menu_tukin'))
+                            <x-dropdown-link :href="route('tukin.rekapitulasi')" class="text-[11px] font-bold py-2">Rekapitulasi Tukin</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_riwayat', 'menu_tukin'))
+                            <x-dropdown-link :href="route('tukin.riwayat')" class="text-[11px] font-bold py-2">Riwayat Tukin</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_laporan', 'menu_tukin'))
+                            <x-dropdown-link :href="route('tukin.laporan')" class="text-[11px] font-bold py-2 border-t border-gray-50">Laporan Tukin</x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- 07. TOOLS DIGITAL (2 Submenu) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_tools_digital'))
+                    <x-dropdown align="right" width="64">
+                        <x-slot name="trigger">
+                            <button title="07. Tools Digital"
+                                    data-nav-active="{{ request()->routeIs('qrcode.*', 'tools.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('qrcode.*', 'tools.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Tools</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-violet-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-violet-50/60">
+                                <span>07. Tools Digital</span>
+                                <span class="text-[7px] bg-violet-600 text-white px-1.5 py-0.5 rounded font-black">DIGITAL</span>
+                            </div>
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_qrcode', 'menu_tools_digital'))
+                            <x-dropdown-link :href="route('qrcode.index')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-violet-50">Pembuat QR Code</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_notulen', 'menu_tools_digital'))
+                            <x-dropdown-link :href="route('tools.notulen.index')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-violet-50">Notulen</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_drive', 'menu_tools_digital'))
+                            <x-dropdown-link :href="route('tools.drive')" class="text-[11px] font-bold py-2">Drive Pegawai</x-dropdown-link>
+                            @endif
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
+                    <!-- MIK (MONITORING IZIN KARYAWAN) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_mik'))
+                    <x-dropdown align="right" width="64">
+                        <x-slot name="trigger">
+                            <button title="Monitoring Izin Karyawan"
+                                    data-nav-active="{{ request()->routeIs('mik.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('mik.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>MiK</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
                             <div class="px-4 py-2 text-[8px] font-black text-[#0070ba] uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-blue-50/70">
                                 <span class="flex items-center gap-1.5"><span>🏢</span> Monitoring Izin Karyawan</span>
                                 <span class="text-[7px] bg-[#0070ba] text-white px-1.5 py-0.5 rounded font-black">TERTIB</span>
@@ -68,63 +462,18 @@
                     </x-dropdown>
                     @endif
 
-                    <!-- 3. ARSIP -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_arsip'))
-                    <x-nav-link :href="route('documents.index')" :active="request()->routeIs('documents.index')" class="text-[10px] font-black uppercase tracking-[0.2em] px-3.5 text-white/70 hover:text-white transition-all">
-                        {{ __('Arsip') }}
-                    </x-nav-link>
-                    @endif
-
-                    <!-- 4. KINERJA -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_kinerja'))
-                    <x-dropdown align="right" width="64">
-                        <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-white/70 hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('agenda.*', 'evidence.*', 'schedules.*') ? 'text-white bg-white/10 rounded-full' : '' }}">
-                                <span>Kinerja</span>
-                                <svg class="ms-1.5 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
-                            </button>
-                        </x-slot>
-                        <x-slot name="content">
-                            <div class="px-4 py-2 text-[8px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50 mb-1">Manajemen Output SKP</div>
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
-                            <x-dropdown-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" class="text-[11px] font-bold py-2.5 flex items-center justify-between text-sipega-navy hover:bg-slate-50">
-                                <span class="flex items-center gap-1.5">
-                                    <span>🎯</span> Kelola RHK
-                                </span>
-                                @if(auth()->check())
-                                    <span class="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
-                                        {{ auth()->user()->rhks->count() }}
-                                    </span>
-                                @endif
-                            </x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
-                            <x-dropdown-link :href="route('agenda.index')" class="text-[11px] font-bold py-2.5">Agenda & Realisasi</x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
-                            <x-dropdown-link :href="route('evidence.index')" class="text-[11px] font-bold py-2.5 text-sipega-navy bg-sipega-orange/5">Bukti Fisik (SKP)</x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_individu', 'menu_kinerja'))
-                            <x-dropdown-link :href="route('schedules.index')" class="text-[11px] font-bold py-2.5">Agenda Individu</x-dropdown-link>
-                            @endif
-                        </x-slot>
-                    </x-dropdown>
-                    @endif
-
-                    <!-- 5. CUTI (ADMINISTRASI CUTI ASN) -->
+                    <!-- CUTI (ADMINISTRASI CUTI ASN) -->
                     @if(\App\Models\Setting::isMenuEnabled('menu_cuti'))
                     <x-dropdown align="right" width="64">
                         <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-amber-300 hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('leaves.*') ? 'text-white bg-amber-500/20 rounded-full border border-amber-400/30' : '' }}">
-                                <span class="flex items-center gap-1.5">
-                                    <span>🏖️</span>
-                                    <span>Cuti</span>
-                                </span>
-                                <svg class="ms-1.5 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            <button title="Administrasi Cuti ASN"
+                                    data-nav-active="{{ request()->routeIs('leaves.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('leaves.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Cuti</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                             </button>
                         </x-slot>
                         <x-slot name="content">
-                            <!-- Section: Cuti ASN -->
                             <div class="px-4 py-2 text-[8px] font-black text-amber-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-amber-50/60">
                                 <span class="flex items-center gap-1"><span>🏖️</span> Administrasi Cuti ASN</span>
                                 <span class="text-[7px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-black">BKN</span>
@@ -157,21 +506,20 @@
                     </x-dropdown>
                     @endif
 
-                    <!-- 6. PIKET PELAYANAN (ULT & PERPUSTAKAAN) -->
+                    <!-- PIKET PELAYANAN (ULT & PERPUSTAKAAN) -->
                     @if(\App\Models\Setting::isMenuEnabled('menu_piket'))
                     <x-dropdown align="right" width="64">
                         <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-emerald-300 hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('piket.*') ? 'text-white bg-emerald-600/30 rounded-full border border-emerald-400/30' : '' }}">
-                                <span class="flex items-center gap-1.5">
-                                    <span>🛡️</span>
-                                    <span>Piket</span>
-                                </span>
-                                <svg class="ms-1.5 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            <button title="Piket Pelayanan ULT &amp; Perpustakaan"
+                                    data-nav-active="{{ request()->routeIs('piket.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('piket.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                                <span>Piket</span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                             </button>
                         </x-slot>
                         <x-slot name="content">
                             <div class="px-4 py-2 text-[8px] font-black text-emerald-700 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-emerald-50/50">
-                                <span>Piket Pelayanan ULT & Perpus</span>
+                                <span>Piket Pelayanan ULT &amp; Perpus</span>
                                 <span class="text-[7px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">TAHUNAN</span>
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_dashboard', 'menu_piket'))
@@ -209,7 +557,7 @@
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_monitoring', 'menu_piket'))
                             <x-dropdown-link :href="route('piket.monitoring.index')" class="text-[11px] font-bold py-2 flex items-center justify-between">
-                                <span class="flex items-center gap-2"><span>📡</span> Monitoring & Presensi</span>
+                                <span class="flex items-center gap-2"><span>📡</span> Monitoring &amp; Presensi</span>
                             </x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_officers', 'menu_piket'))
@@ -219,108 +567,29 @@
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_reports', 'menu_piket'))
                             <x-dropdown-link :href="route('piket.reports.index')" class="text-[11px] font-bold py-2 flex items-center justify-between">
-                                <span class="flex items-center gap-2"><span>📈</span> Laporan & Rekapitulasi</span>
+                                <span class="flex items-center gap-2"><span>📈</span> Laporan &amp; Rekapitulasi</span>
                             </x-dropdown-link>
                             @endif
                         </x-slot>
                     </x-dropdown>
                     @endif
 
-                    <!-- 7. PRESENSI -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
-                    <x-dropdown align="right" width="64">
-                        <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-sky-200 hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('attendance.*', 'letters.*', 'travel-reports.*', 'tukin.*', 'qrcode.*') ? 'text-white bg-sky-500/20 rounded-full border border-sky-400/30' : '' }}">
-                                <span class="flex items-center gap-1.5">
-                                    <span>⏱️</span>
-                                    <span>Presensi</span>
-                                </span>
-                                <svg class="ms-1.5 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
-                            </button>
-                        </x-slot>
-                        <x-slot name="content">
-                            <!-- Presensi & Kedinasan -->
-                            <div class="px-4 py-2 text-[8px] font-black text-sky-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-sky-50/60">
-                                <span>Presensi & Kedinasan</span>
-                                <span class="text-[7px] bg-sky-600 text-white px-1.5 py-0.5 rounded font-black">LOG</span>
-                            </div>
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_recap', 'menu_presensi'))
-                            <x-dropdown-link :href="route('attendance.recap')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-sky-50 flex items-center justify-between">
-                                <span>Laporan Harian (Log Presensi)</span>
-                                <span class="text-[8px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-black">LOG</span>
-                            </x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
-                            <x-dropdown-link :href="route('attendance.index')" class="text-[11px] font-bold py-2">Presensi Rapat / Kegiatan</x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_letters', 'menu_presensi'))
-                            <x-dropdown-link :href="route('letters.index')" class="text-[11px] font-bold py-2">SK & Surat Tugas</x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_travel', 'menu_presensi'))
-                            <x-dropdown-link :href="route('travel-reports.index')" class="text-[11px] font-bold py-2 text-sipega-navy bg-sipega-orange/5 flex items-center justify-between">
-                                <span>Laporan Perjalanan Dinas</span>
-                                <span class="text-[8px] bg-sipega-orange text-white px-2 py-0.5 rounded-full font-black">LAPORAN</span>
-                            </x-dropdown-link>
-                            @endif
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_qrcode', 'menu_presensi'))
-                            <x-dropdown-link :href="route('qrcode.index')" class="text-[11px] font-bold py-2 border-b border-gray-50">Pembuat QR Code</x-dropdown-link>
-                            @endif
-
-                            <!-- Remunerasi / Tukin -->
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_tukin', 'menu_presensi') || \App\Models\Setting::isSubmenuEnabled('submenu_presensi_hitung_tukin', 'menu_presensi'))
-                            <div class="px-4 py-2 text-[8px] font-black text-emerald-800 uppercase tracking-widest border-b border-gray-50 my-1 flex items-center justify-between bg-emerald-50/60">
-                                <span>Tunjangan Kinerja (Tukin)</span>
-                                <span class="text-[7px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">14/2025</span>
-                            </div>
-                            @if(auth()->user() && auth()->user()->role !== 'Pegawai' && auth()->user()->canManageTukin())
-                                {{-- 1. Hitung Tukin: HANYA ada di level Admin, Pimpinan, dan Kepegawaian --}}
-                                @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_hitung_tukin', 'menu_presensi'))
-                                <x-dropdown-link :href="route('tukin.index')" class="text-[11px] font-bold py-2 text-emerald-900 bg-emerald-50/80 hover:bg-emerald-100 flex items-center justify-between">
-                                    <span>Hitung Tukin (Permendikdasmen 14/2025)</span>
-                                    <span class="text-[8px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-black">EXCEL</span>
-                                </x-dropdown-link>
-                                @endif
-                                {{-- 2. Sub Menu Tukin Pribadi untuk Admin / Pimpinan / Kepegawaian --}}
-                                @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_tukin', 'menu_presensi'))
-                                <x-dropdown-link :href="route('tukin.pegawai')" class="text-[11px] font-bold py-2 text-emerald-900 hover:bg-emerald-50 flex items-center justify-between">
-                                    <span class="flex items-center gap-1.5">
-                                        <span>💰</span>
-                                        <span>Tukin</span>
-                                    </span>
-                                    <span class="text-[8px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-bold">PRIBADI</span>
-                                </x-dropdown-link>
-                                @endif
-                            @else
-                                {{-- Pegawai biasa: JANGAN PERNAH tampilkan Hitung Tukin, ganti dengan sub menu baru Tukin --}}
-                                <x-dropdown-link :href="route('tukin.pegawai')" class="text-[11px] font-bold py-2 text-emerald-900 hover:bg-emerald-50 flex items-center justify-between">
-                                    <span class="flex items-center gap-1.5">
-                                        <span>💰</span>
-                                        <span>Tukin</span>
-                                    </span>
-                                    <span class="text-[8px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-black">PERHITUNGAN</span>
-                                </x-dropdown-link>
-                            @endif
-                            @endif
-                        </x-slot>
-                    </x-dropdown>
-                    @endif
-
-                    <!-- 8. ADMIN (HANYA MUNCUL UNTUK ADMIN, PIMPINAN, KASUBAG, KETUA GM) -->
+                    <!-- ADMIN (HANYA MUNCUL UNTUK ADMIN, PIMPINAN, KASUBAG, KETUA GM) -->
                     @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM']) || auth()->user()->hasRole('Ketua GM')))
                     <x-dropdown align="right" width="64">
                         <x-slot name="trigger">
-                            <button class="inline-flex items-center px-3.5 py-2 text-[10px] font-black leading-5 text-sipega-orange hover:text-white focus:outline-none transition duration-200 ease-in-out uppercase tracking-[0.2em] {{ request()->routeIs('leader.*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.*', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*') ? 'text-white bg-sipega-orange rounded-full shadow-md shadow-orange-500/20' : '' }}">
+                            <button data-nav-active="{{ request()->routeIs('leader.*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('leader.*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'text-white' : 'text-slate-200/85 hover:text-white' }}">
                                 <span class="flex items-center gap-1.5">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                    <span style="width:6px;height:6px;border-radius:9999px;background:#f59e0b;display:inline-block;"></span>
                                     <span>Admin</span>
                                 </span>
-                                <svg class="ms-1 h-3 w-3 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                             </button>
                         </x-slot>
                         <x-slot name="content">
-                            <!-- Otomatisasi & Evaluasi Pimpinan -->
                             <div class="px-4 py-2 text-[8px] font-black text-rose-700 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-rose-50/60">
-                                <span>Peralatan & Evaluasi Pimpinan</span>
+                                <span>Peralatan &amp; Evaluasi Pimpinan</span>
                                 <span class="text-[7px] bg-rose-600 text-white px-1.5 py-0.5 rounded font-black">PIMPINAN</span>
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
@@ -334,7 +603,7 @@
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_monitoring', 'menu_admin'))
                             <x-dropdown-link :href="route('leader.agenda.index')" class="text-[11px] font-bold py-2.5 flex items-center justify-between">
-                                <span>Monitoring & Penilaian Pegawai</span>
+                                <span>Monitoring &amp; Penilaian Pegawai</span>
                             </x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_performance_recap', 'menu_admin'))
@@ -344,9 +613,8 @@
                             </x-dropdown-link>
                             @endif
 
-                            <!-- Manajemen Operasional -->
                             <div class="px-4 py-2 text-[8px] font-black text-gray-400 uppercase tracking-widest border-y border-gray-50 my-1 flex items-center justify-between bg-slate-50">
-                                <span>Operasional Kehadiran & ST</span>
+                                <span>Operasional Kehadiran &amp; ST</span>
                                 <span class="text-[7px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">ADMIN</span>
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_attendance_manage', 'menu_admin'))
@@ -374,13 +642,12 @@
                             <x-dropdown-link :href="route('admin.calendar.index')" class="text-[11px] font-bold py-2">Kalender Kerja Dinas</x-dropdown-link>
                             @endif
 
-                            <!-- Master Data & Konfigurasi -->
                             <div class="px-4 py-2 text-[8px] font-black text-gray-400 uppercase tracking-widest border-y border-gray-50 my-1 bg-slate-50">
-                                Master Data & Sistem
+                                Master Data &amp; Sistem
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_users', 'menu_admin'))
                             <x-dropdown-link :href="route('users.index')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-orange-50/50 flex items-center justify-between">
-                                <span>Data Pegawai (NIP & Satker)</span>
+                                <span>Data Pegawai (NIP &amp; Satker)</span>
                                 <span class="text-[8px] bg-sipega-navy text-white px-2 py-0.5 rounded-full font-black">NIP</span>
                             </x-dropdown-link>
                             @endif
@@ -400,17 +667,22 @@
             </div>
 
             <!-- Settings Dropdown -->
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
+            <div class="hidden sm:flex sm:items-center sm:ms-3 shrink-0">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button class="inline-flex items-center px-4 py-2.5 bg-white/5 border border-white/10 text-[10px] font-black rounded-2xl text-white hover:bg-white/10 focus:outline-none transition ease-in-out duration-150 uppercase tracking-widest">
-                            <div>{{ Auth::user()->name }}</div>
-
-                            <div class="ms-1.5">
-                                <svg class="fill-current h-4 w-4 opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
+                        @php
+                            $userNameParts = preg_split('/\s+/', trim(Auth::user()->name ?? 'User'));
+                            $userInitials = strtoupper(mb_substr($userNameParts[0] ?? 'U', 0, 1) . mb_substr($userNameParts[1] ?? '', 0, 1));
+                        @endphp
+                        <button class="sipega-user-trigger focus:outline-none text-left">
+                            <span class="sipega-user-avatar">{{ $userInitials }}</span>
+                            <span class="sipega-user-meta">
+                                <span class="sipega-user-name">{{ Auth::user()->name }}</span>
+                                <span class="sipega-user-role">{{ Auth::user()->role }}</span>
+                            </span>
+                            <svg class="h-4 w-4 shrink-0" style="color: #94a3b8;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                            </svg>
                         </button>
                     </x-slot>
 
@@ -454,14 +726,219 @@
     <!-- Responsive Navigation Menu -->
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden border-t border-gray-100 shadow-2xl">
         <div class="pt-2 pb-3 space-y-1 bg-white">
-            <!-- 1: HOME -->
+            <!-- 01: HOME (3 Submenu) -->
             @if(\App\Models\Setting::isMenuEnabled('menu_home'))
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" class="font-black uppercase tracking-widest text-[11px]">
-                {{ __('Home') }}
+            <div class="px-6 py-3.5 text-[9px] font-black text-sipega-navy bg-slate-50 uppercase tracking-[0.2em] border-y border-gray-100 flex items-center gap-2">
+                <span>🏠</span> 01. HOME
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_dashboard', 'menu_home'))
+            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" class="text-xs font-bold py-2.5 ps-8">
+                {{ __('Dashboard') }}
             </x-responsive-nav-link>
             @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_notifications', 'menu_home'))
+            <x-responsive-nav-link :href="route('home.notifications')" :active="request()->routeIs('home.notifications')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Notifikasi') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_home_announcements', 'menu_home'))
+            <x-responsive-nav-link :href="route('home.announcements')" :active="request()->routeIs('home.announcements')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Pengumuman') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
 
-            <!-- 2: MIK (MONITORING IZIN KARYAWAN) -->
+            <!-- 02: ARSIP (5 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_arsip'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-sipega-orange bg-orange-50/70 uppercase tracking-[0.2em] border-y border-orange-100 flex items-center gap-2 mt-2">
+                <span>📁</span> 02. ARSIP
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_pribadi', 'menu_arsip'))
+            <x-responsive-nav-link :href="route('arsip.pribadi')" :active="request()->routeIs('arsip.pribadi', 'documents.index')" class="text-xs font-bold py-2.5 ps-8">
+                {{ __('Arsip Pribadi') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_surat', 'menu_arsip'))
+            <x-responsive-nav-link :href="route('arsip.surat')" :active="request()->routeIs('arsip.surat')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Arsip Surat') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_kepegawaian', 'menu_arsip'))
+            <x-responsive-nav-link :href="route('arsip.kepegawaian')" :active="request()->routeIs('arsip.kepegawaian')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Arsip Kepegawaian') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_kedinasan', 'menu_arsip'))
+            <x-responsive-nav-link :href="route('arsip.kedinasan')" :active="request()->routeIs('arsip.kedinasan')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Arsip Kedinasan') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_arsip_pencarian', 'menu_arsip'))
+            <x-responsive-nav-link :href="route('arsip.pencarian')" :active="request()->routeIs('arsip.pencarian')" class="text-xs font-semibold py-2.5 ps-8 text-sipega-orange">
+                {{ __('Pencarian Arsip') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- 03: KINERJA (4 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_kinerja'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-gray-500 uppercase tracking-[0.2em] border-y border-gray-100 flex items-center gap-2 mt-2 bg-slate-50">
+                <span>🎯</span> 03. KINERJA
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
+            <x-responsive-nav-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" :active="request()->has('open_rhk')" class="text-xs font-semibold py-2.5 ps-8 flex items-center justify-between">
+                <span>Kelola RHK</span>
+                @if(auth()->check())
+                    <span class="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full me-4">
+                        {{ auth()->user()->rhks->count() }}
+                    </span>
+                @endif
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
+            <x-responsive-nav-link :href="route('agenda.index')" :active="request()->routeIs('agenda.index') && !request()->has('open_rhk')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Agenda dan Realisasi') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
+            <x-responsive-nav-link :href="route('evidence.index')" :active="request()->routeIs('evidence.*')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Bukti Fisik SKP') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_individu', 'menu_kinerja'))
+            <x-responsive-nav-link :href="route('schedules.index')" :active="request()->routeIs('schedules.index')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Agenda Individu') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- 04: PRESENSI (4 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-sky-800 bg-sky-50 uppercase tracking-[0.2em] border-y border-sky-200/50 flex items-center justify-between mt-2">
+                <span class="flex items-center gap-1.5">
+                    <span>⏱️</span> 04. PRESENSI
+                </span>
+                <span class="text-[8px] bg-sky-600 text-white px-2 py-0.5 rounded font-black">PRESENSI</span>
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_harian', 'menu_presensi'))
+            <x-responsive-nav-link :href="route('attendance.daily')" :active="request()->routeIs('attendance.daily')" class="text-xs font-bold py-2.5 ps-8">
+                {{ __('Presensi Harian') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_log', 'menu_presensi'))
+            <x-responsive-nav-link :href="route('attendance.log')" :active="request()->routeIs('attendance.log')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Log Presensi') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
+            <x-responsive-nav-link :href="route('attendance.index')" :active="request()->routeIs('attendance.index')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Presensi Rapat / Kegiatan') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_rekap', 'menu_presensi'))
+            <x-responsive-nav-link :href="route('attendance.summary')" :active="request()->routeIs('attendance.summary')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Rekapitulasi Presensi') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- 05: PRESENSI & KEDINASAN (3 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_presensi_kedinasan'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-cyan-800 bg-cyan-50 uppercase tracking-[0.2em] border-y border-cyan-200/50 flex items-center justify-between mt-2">
+                <span class="flex items-center gap-1.5">
+                    <span>🧳</span> 05. PRESENSI &amp; KEDINASAN
+                </span>
+                <span class="text-[8px] bg-cyan-600 text-white px-2 py-0.5 rounded font-black">DINAS</span>
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_laporan_harian', 'menu_presensi_kedinasan'))
+            <x-responsive-nav-link :href="route('attendance.recap')" :active="request()->routeIs('attendance.recap')" class="text-xs font-bold py-2.5 ps-8 text-blue-700">
+                {{ __('Laporan Harian (Log Presensi)') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_letters', 'menu_presensi_kedinasan'))
+            <x-responsive-nav-link :href="route('letters.index')" :active="request()->routeIs('letters.*')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('SK & Surat Tugas') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kedinasan_travel', 'menu_presensi_kedinasan'))
+            <x-responsive-nav-link :href="route('travel-reports.index')" :active="request()->routeIs('travel-reports.*')" class="text-xs font-semibold py-2.5 ps-8 text-sipega-orange">
+                {{ __('Laporan Perjalanan Dinas') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- 06: TUNJANGAN KINERJA (TUKIN) (6 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_tukin'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-emerald-800 bg-emerald-50 uppercase tracking-[0.2em] border-y border-emerald-200/50 flex items-center justify-between mt-2">
+                <span class="flex items-center gap-1.5">
+                    <span>💰</span> 06. TUNJANGAN KINERJA (TUKIN)
+                </span>
+                <span class="text-[8px] bg-emerald-600 text-white px-2 py-0.5 rounded font-black">14/2025</span>
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_dashboard', 'menu_tukin'))
+            <x-responsive-nav-link :href="route('tukin.dashboard')" :active="request()->routeIs('tukin.dashboard')" class="text-xs font-bold py-2.5 ps-8">
+                {{ __('Dashboard Tukin') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_perhitungan', 'menu_tukin'))
+                @if(auth()->user() && auth()->user()->role !== 'Pegawai' && auth()->user()->canManageTukin())
+                <x-responsive-nav-link :href="route('tukin.index')" :active="request()->routeIs('tukin.index', 'tukin.calculate')" class="text-xs font-bold py-2.5 ps-8 text-emerald-800">
+                    {{ __('Perhitungan Tukin') }}
+                </x-responsive-nav-link>
+                @else
+                <x-responsive-nav-link :href="route('tukin.pegawai')" :active="request()->routeIs('tukin.pegawai', 'tukin.my', 'tukin.index')" class="text-xs font-bold py-2.5 ps-8 text-emerald-800">
+                    {{ __('Perhitungan Tukin') }}
+                </x-responsive-nav-link>
+                @endif
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_komponen', 'menu_tukin'))
+            <x-responsive-nav-link :href="route('tukin.komponen')" :active="request()->routeIs('tukin.komponen')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Komponen Potongan') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_rekapitulasi', 'menu_tukin'))
+            <x-responsive-nav-link :href="route('tukin.rekapitulasi')" :active="request()->routeIs('tukin.rekapitulasi')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Rekapitulasi Tukin') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_riwayat', 'menu_tukin'))
+            <x-responsive-nav-link :href="route('tukin.riwayat')" :active="request()->routeIs('tukin.riwayat')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Riwayat Tukin') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tukin_laporan', 'menu_tukin'))
+            <x-responsive-nav-link :href="route('tukin.laporan')" :active="request()->routeIs('tukin.laporan')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Laporan Tukin') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- 07: TOOLS DIGITAL (2 Submenu) -->
+            @if(\App\Models\Setting::isMenuEnabled('menu_tools_digital'))
+            <div class="px-6 py-3.5 text-[9px] font-black text-violet-800 bg-violet-50 uppercase tracking-[0.2em] border-y border-violet-200/50 flex items-center justify-between mt-2">
+                <span class="flex items-center gap-1.5">
+                    <span>🧰</span> 07. TOOLS DIGITAL
+                </span>
+                <span class="text-[8px] bg-violet-600 text-white px-2 py-0.5 rounded font-black">TOOLS</span>
+            </div>
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_qrcode', 'menu_tools_digital'))
+            <x-responsive-nav-link :href="route('qrcode.index')" :active="request()->routeIs('qrcode.*')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Pembuat QR Code') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_notulen', 'menu_tools_digital'))
+            <x-responsive-nav-link :href="route('tools.notulen.index')" :active="request()->routeIs('tools.notulen.*')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Notulen') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_tools_drive', 'menu_tools_digital'))
+            <x-responsive-nav-link :href="route('tools.drive')" :active="request()->routeIs('tools.drive')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Drive Pegawai') }}
+            </x-responsive-nav-link>
+            @endif
+            @endif
+
+            <!-- MIK (MONITORING IZIN KARYAWAN) -->
             @if(\App\Models\Setting::isMenuEnabled('menu_mik'))
             <div class="px-6 py-3.5 text-[9px] font-black text-[#0070ba] bg-blue-50 uppercase tracking-[0.2em] border-y border-blue-200/50 flex items-center justify-between mt-2">
                 <span class="flex items-center gap-1.5">
@@ -491,46 +968,7 @@
             @endif
             @endif
 
-            <!-- 3: ARSIP -->
-            @if(\App\Models\Setting::isMenuEnabled('menu_arsip'))
-            <x-responsive-nav-link :href="route('documents.index')" :active="request()->routeIs('documents.index')" class="font-black uppercase tracking-widest text-[11px] text-sipega-orange mt-2">
-                {{ __('Arsip') }}
-            </x-responsive-nav-link>
-            @endif
-
-            <!-- 4: KINERJA -->
-            @if(\App\Models\Setting::isMenuEnabled('menu_kinerja'))
-            <div class="px-6 py-3.5 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] border-b border-gray-50 flex items-center gap-2 mt-3 bg-slate-50">
-                <span>🎯</span> KINERJA
-            </div>
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
-            <x-responsive-nav-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" :active="request()->has('open_rhk')" class="text-xs font-semibold py-2.5 ps-8 flex items-center justify-between">
-                <span>Kelola RHK</span>
-                @if(auth()->check())
-                    <span class="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full me-4">
-                        {{ auth()->user()->rhks->count() }}
-                    </span>
-                @endif
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
-            <x-responsive-nav-link :href="route('agenda.index')" :active="request()->routeIs('agenda.index') && !request()->has('open_rhk')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Agenda & Realisasi') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
-            <x-responsive-nav-link :href="route('evidence.index')" :active="request()->routeIs('evidence.*')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Bukti Fisik (SKP)') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_individu', 'menu_kinerja'))
-            <x-responsive-nav-link :href="route('schedules.index')" :active="request()->routeIs('schedules.index')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Agenda Individu') }}
-            </x-responsive-nav-link>
-            @endif
-            @endif
-
-            <!-- 5: CUTI ASN -->
+            <!-- CUTI ASN -->
             @if(\App\Models\Setting::isMenuEnabled('menu_cuti'))
             <div class="px-6 py-3.5 text-[9px] font-black text-amber-800 bg-amber-50 uppercase tracking-[0.2em] border-y border-amber-200/50 flex items-center justify-between mt-2">
                 <span class="flex items-center gap-1.5">
@@ -560,7 +998,7 @@
             @endif
             @endif
 
-            <!-- 6: PIKET -->
+            <!-- PIKET -->
             @if(\App\Models\Setting::isMenuEnabled('menu_piket'))
             <div class="px-6 py-3.5 text-[9px] font-black text-emerald-800 bg-emerald-50 uppercase tracking-[0.2em] border-y border-emerald-200/50 flex items-center justify-between mt-2">
                 <span class="flex items-center gap-1.5">
@@ -603,6 +1041,11 @@
                 {{ __('Monitoring & Presensi Layanan') }}
             </x-responsive-nav-link>
             @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_officers', 'menu_piket'))
+            <x-responsive-nav-link :href="route('piket.officers.index')" :active="request()->routeIs('piket.officers.*')" class="text-xs font-medium py-2.5 ps-8">
+                {{ __('Data Petugas Piket') }}
+            </x-responsive-nav-link>
+            @endif
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_piket_reports', 'menu_piket'))
             <x-responsive-nav-link :href="route('piket.reports.index')" :active="request()->routeIs('piket.reports.*')" class="text-xs font-medium py-2.5 ps-8">
                 {{ __('Laporan dan Rekapitulasi') }}
@@ -610,66 +1053,7 @@
             @endif
             @endif
 
-            <!-- 6: PRESENSI -->
-            @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
-            <div class="px-6 py-3.5 text-[9px] font-black text-sky-800 bg-sky-50 uppercase tracking-[0.2em] border-y border-sky-200/50 flex items-center justify-between mt-2">
-                <span class="flex items-center gap-1.5">
-                    <span>⏱️</span> PRESENSI
-                </span>
-                <span class="text-[8px] bg-sky-600 text-white px-2 py-0.5 rounded font-black">PRESENSI</span>
-            </div>
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_recap', 'menu_presensi'))
-            <x-responsive-nav-link :href="route('attendance.recap')" :active="request()->routeIs('attendance.recap')" class="text-xs font-bold py-2.5 ps-8 text-blue-700 bg-blue-50/50">
-                {{ __('Laporan Harian (Log Presensi)') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
-            <x-responsive-nav-link :href="route('attendance.index')" :active="request()->routeIs('attendance.index')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Presensi Rapat / Kegiatan') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_letters', 'menu_presensi'))
-            <x-responsive-nav-link :href="route('letters.index')" :active="request()->routeIs('letters.*')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('SK & Surat Tugas') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_travel', 'menu_presensi'))
-            <x-responsive-nav-link :href="route('travel-reports.index')" :active="request()->routeIs('travel-reports.*')" class="text-xs font-semibold py-2.5 ps-8 text-sipega-orange">
-                {{ __('Laporan Perjalanan Dinas') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_qrcode', 'menu_presensi'))
-            <x-responsive-nav-link :href="route('qrcode.index')" :active="request()->routeIs('qrcode.*')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Pembuat QR Code') }}
-            </x-responsive-nav-link>
-            @endif
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_tukin', 'menu_presensi') || \App\Models\Setting::isSubmenuEnabled('submenu_presensi_hitung_tukin', 'menu_presensi'))
-            @if(auth()->user() && auth()->user()->role !== 'Pegawai' && auth()->user()->canManageTukin())
-                {{-- 1. Hitung Tukin: HANYA ada di level Admin, Pimpinan, dan Kepegawaian --}}
-                @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_hitung_tukin', 'menu_presensi'))
-                <x-responsive-nav-link :href="route('tukin.index')" :active="request()->routeIs('tukin.index', 'tukin.calculate')" class="text-xs font-bold py-2.5 ps-8 text-emerald-800 bg-emerald-50/70 flex items-center justify-between">
-                    <span>{{ __('Hitung Tukin Pegawai (Permendikdasmen 14/2025)') }}</span>
-                    <span class="text-[8px] bg-emerald-600 text-white px-2 py-0.5 rounded font-black">EXCEL</span>
-                </x-responsive-nav-link>
-                @endif
-                {{-- 2. Tukin Pribadi untuk admin/pimpinan/kepegawaian --}}
-                @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_tukin', 'menu_presensi'))
-                <x-responsive-nav-link :href="route('tukin.pegawai')" :active="request()->routeIs('tukin.pegawai', 'tukin.my')" class="text-xs font-medium py-2.5 ps-8 text-emerald-900 flex items-center justify-between">
-                    <span>{{ __('Tukin (Perhitungan Saya)') }}</span>
-                    <span class="text-[8px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-bold">PRIBADI</span>
-                </x-responsive-nav-link>
-                @endif
-            @else
-                {{-- Level Pegawai: JANGAN PERNAH tampilkan Hitung Tukin, ganti dengan sub menu baru Tukin --}}
-                <x-responsive-nav-link :href="route('tukin.pegawai')" :active="request()->routeIs('tukin.pegawai', 'tukin.my', 'tukin.index')" class="text-xs font-bold py-2.5 ps-8 text-emerald-800 bg-emerald-50/50 flex items-center justify-between">
-                    <span>{{ __('Tukin') }}</span>
-                    <span class="text-[8px] bg-emerald-600 text-white px-2 py-0.5 rounded font-black">PERHITUNGAN</span>
-                </x-responsive-nav-link>
-            @endif
-            @endif
-            @endif
-
-            <!-- 7: ADMIN -->
+            <!-- ADMIN -->
             @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM']) || auth()->user()->hasRole('Ketua GM')))
             <div class="px-6 py-3.5 text-[9px] font-black text-sipega-orange bg-orange-50 uppercase tracking-[0.2em] flex items-center justify-between mt-3 border-y border-orange-200/60">
                 <span class="flex items-center gap-1.5">
@@ -757,3 +1141,83 @@
         </div>
     </div>
 </nav>
+
+<script>
+    function glassPillNav() {
+        return {
+            dockEl: null,
+            sliderEl: null,
+            routeEl: null,
+            pinnedEl: null,
+
+            init() {
+                this.dockEl = document.getElementById('sipegaPillDock');
+                this.sliderEl = document.getElementById('sipegaPillSlider');
+                if (!this.dockEl || !this.sliderEl || this.dockEl.dataset.pillBound === '1') return;
+                this.dockEl.dataset.pillBound = '1';
+
+                const place = (btn) => {
+                    if (!btn) {
+                        this.sliderEl.style.opacity = '0';
+                        return;
+                    }
+                    const dockRect = this.dockEl.getBoundingClientRect();
+                    const btnRect = btn.getBoundingClientRect();
+                    if (dockRect.width === 0 || btnRect.width === 0) return;
+
+                    this.sliderEl.style.left = Math.round(btnRect.left - dockRect.left) + 'px';
+                    this.sliderEl.style.top = Math.round(btnRect.top - dockRect.top) + 'px';
+                    this.sliderEl.style.width = Math.round(btnRect.width) + 'px';
+                    this.sliderEl.style.height = Math.round(btnRect.height) + 'px';
+                    this.sliderEl.style.opacity = '1';
+                };
+
+                const buttons = Array.from(this.dockEl.querySelectorAll('button.glass-pill-btn'));
+                buttons.forEach((btn) => {
+                    btn.addEventListener('mouseenter', () => place(btn));
+                    btn.addEventListener('click', () => {
+                        this.pinnedEl = btn;
+                        place(btn);
+                        requestAnimationFrame(() => {
+                            const dropdown = btn.closest('.relative');
+                            const menuPanel = dropdown ? dropdown.querySelector('[x-show]') : null;
+                            const isOpen = menuPanel && menuPanel.style.display !== 'none';
+                            if (isOpen) {
+                                this.pinnedEl = btn;
+                                place(btn);
+                            } else {
+                                this.pinnedEl = null;
+                                place(this.routeEl);
+                            }
+                        });
+                    });
+                });
+
+                this.dockEl.addEventListener('mouseleave', () => {
+                    place(this.pinnedEl || this.routeEl);
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!this.dockEl.contains(e.target)) {
+                        this.pinnedEl = null;
+                        place(this.routeEl);
+                    }
+                });
+
+                const syncRoute = () => {
+                    this.routeEl = this.dockEl.querySelector('button[data-nav-active="true"]');
+                    place(this.pinnedEl || this.routeEl);
+                    requestAnimationFrame(() => {
+                        this.sliderEl.classList.add('is-ready');
+                    });
+                };
+
+                this.$nextTick(syncRoute);
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(() => place(this.pinnedEl || this.routeEl));
+                }
+                window.addEventListener('resize', () => place(this.pinnedEl || this.routeEl));
+            },
+        };
+    }
+</script>

@@ -51,10 +51,81 @@ class Setting extends Model
     {
         return [
             'menu_home' => [
-                'label' => 'Home / Beranda',
+                'label' => '01. Home',
                 'icon' => '🏠',
-                'desc' => 'Halaman utama dashboard pegawai & pimpinan',
-                'submenus' => []
+                'desc' => 'Dashboard utama, pusat notifikasi, dan pengumuman resmi instansi',
+                'submenus' => [
+                    'submenu_home_dashboard' => ['label' => 'Dashboard', 'route' => 'dashboard', 'tag' => 'UTAMA'],
+                    'submenu_home_notifications' => ['label' => 'Notifikasi', 'route' => 'home.notifications', 'tag' => 'INFO'],
+                    'submenu_home_announcements' => ['label' => 'Pengumuman', 'route' => 'home.announcements', 'tag' => 'RESMI'],
+                ]
+            ],
+            'menu_arsip' => [
+                'label' => '02. Arsip',
+                'icon' => '📁',
+                'desc' => 'Arsip pribadi, arsip surat, arsip kepegawaian, arsip kedinasan, dan pencarian arsip',
+                'submenus' => [
+                    'submenu_arsip_pribadi' => ['label' => 'Arsip Pribadi', 'route' => 'arsip.pribadi', 'tag' => 'PRIBADI'],
+                    'submenu_arsip_surat' => ['label' => 'Arsip Surat', 'route' => 'arsip.surat', 'tag' => 'SURAT'],
+                    'submenu_arsip_kepegawaian' => ['label' => 'Arsip Kepegawaian', 'route' => 'arsip.kepegawaian', 'tag' => 'ASN'],
+                    'submenu_arsip_kedinasan' => ['label' => 'Arsip Kedinasan', 'route' => 'arsip.kedinasan', 'tag' => 'DINAS'],
+                    'submenu_arsip_pencarian' => ['label' => 'Pencarian Arsip', 'route' => 'arsip.pencarian', 'tag' => 'CARI'],
+                ]
+            ],
+            'menu_kinerja' => [
+                'label' => '03. Kinerja',
+                'icon' => '🎯',
+                'desc' => 'Kelola RHK, agenda dan realisasi, bukti fisik SKP, serta agenda individu',
+                'submenus' => [
+                    'submenu_kinerja_rhk' => ['label' => 'Kelola RHK', 'route' => 'agenda.index', 'tag' => 'RHK'],
+                    'submenu_kinerja_agenda' => ['label' => 'Agenda dan Realisasi', 'route' => 'agenda.index', 'tag' => 'SKP'],
+                    'submenu_kinerja_evidence' => ['label' => 'Bukti Fisik SKP', 'route' => 'evidence.index', 'tag' => 'BUKTI'],
+                    'submenu_kinerja_individu' => ['label' => 'Agenda Individu', 'route' => 'schedules.index', 'tag' => 'AGENDA'],
+                ]
+            ],
+            'menu_presensi' => [
+                'label' => '04. Presensi',
+                'icon' => '⏱️',
+                'desc' => 'Presensi harian, log presensi, presensi rapat / kegiatan, dan rekapitulasi presensi',
+                'submenus' => [
+                    'submenu_presensi_harian' => ['label' => 'Presensi Harian', 'route' => 'attendance.daily', 'tag' => 'HARIAN'],
+                    'submenu_presensi_log' => ['label' => 'Log Presensi', 'route' => 'attendance.log', 'tag' => 'LOG'],
+                    'submenu_presensi_meeting' => ['label' => 'Presensi Rapat / Kegiatan', 'route' => 'attendance.index', 'tag' => 'KEGIATAN'],
+                    'submenu_presensi_rekap' => ['label' => 'Rekapitulasi Presensi', 'route' => 'attendance.summary', 'tag' => 'REKAP'],
+                ]
+            ],
+            'menu_presensi_kedinasan' => [
+                'label' => '05. Presensi & Kedinasan',
+                'icon' => '🧳',
+                'desc' => 'Laporan harian (log presensi), SK & Surat Tugas, dan laporan perjalanan dinas',
+                'submenus' => [
+                    'submenu_kedinasan_laporan_harian' => ['label' => 'Laporan Harian (Log Presensi)', 'route' => 'attendance.recap', 'tag' => 'LOG'],
+                    'submenu_kedinasan_letters' => ['label' => 'SK & Surat Tugas', 'route' => 'letters.index', 'tag' => 'SURAT'],
+                    'submenu_kedinasan_travel' => ['label' => 'Laporan Perjalanan Dinas', 'route' => 'travel-reports.index', 'tag' => 'LAPORAN'],
+                ]
+            ],
+            'menu_tukin' => [
+                'label' => '06. Tunjangan Kinerja (Tukin)',
+                'icon' => '💰',
+                'desc' => 'Dashboard, perhitungan, komponen potongan, rekapitulasi, riwayat, dan laporan Tukin',
+                'submenus' => [
+                    'submenu_tukin_dashboard' => ['label' => 'Dashboard Tukin', 'route' => 'tukin.dashboard', 'tag' => 'UTAMA'],
+                    'submenu_tukin_perhitungan' => ['label' => 'Perhitungan Tukin', 'route' => 'tukin.pegawai', 'tag' => 'HITUNG'],
+                    'submenu_tukin_komponen' => ['label' => 'Komponen Potongan', 'route' => 'tukin.komponen', 'tag' => 'ATURAN'],
+                    'submenu_tukin_rekapitulasi' => ['label' => 'Rekapitulasi Tukin', 'route' => 'tukin.rekapitulasi', 'tag' => 'REKAP'],
+                    'submenu_tukin_riwayat' => ['label' => 'Riwayat Tukin', 'route' => 'tukin.riwayat', 'tag' => 'RIWAYAT'],
+                    'submenu_tukin_laporan' => ['label' => 'Laporan Tukin', 'route' => 'tukin.laporan', 'tag' => 'LAPORAN'],
+                ]
+            ],
+            'menu_tools_digital' => [
+                'label' => '07. Tools Digital',
+                'icon' => '🧰',
+                'desc' => 'Pembuat QR Code, Notulen Rapat, dan layanan Drive Pegawai',
+                'submenus' => [
+                    'submenu_tools_qrcode' => ['label' => 'Pembuat QR Code', 'route' => 'qrcode.index', 'tag' => 'QR'],
+                    'submenu_tools_notulen' => ['label' => 'Notulen', 'route' => 'tools.notulen.index', 'tag' => 'NOTULEN'],
+                    'submenu_tools_drive' => ['label' => 'Drive Pegawai', 'route' => 'tools.drive', 'tag' => 'DRIVE'],
+                ]
             ],
             'menu_mik' => [
                 'label' => 'MiK (Monitoring Izin Karyawan)',
@@ -65,23 +136,6 @@ class Setting extends Model
                     'submenu_mik_form_kantor' => ['label' => 'Form_Kantor (Izin Keluar Kantor)', 'route' => 'mik.form_kantor', 'tag' => 'Kantor'],
                     'submenu_mik_form_ruangan' => ['label' => 'Form_Ruangan (Izin Keluar Ruangan)', 'route' => 'mik.form_ruangan', 'tag' => 'Ruangan'],
                     'submenu_mik_approvals' => ['label' => 'Persetujuan Izin MiK (Ketua GM / Kasubag / Kepala)', 'route' => 'mik.approvals', 'tag' => 'APPROVAL'],
-                ]
-            ],
-            'menu_arsip' => [
-                'label' => 'Arsip (Dokumen Fisik)',
-                'icon' => '📁',
-                'desc' => 'Pusat dokumen, slip tukin, dan berkas fisik kepegawaian',
-                'submenus' => []
-            ],
-            'menu_kinerja' => [
-                'label' => 'Kinerja (SKP & RHK)',
-                'icon' => '🎯',
-                'desc' => 'Manajemen Output SKP, kelola RHK, bukti fisik, dan agenda kegiatan',
-                'submenus' => [
-                    'submenu_kinerja_rhk' => ['label' => 'Kelola RHK', 'route' => 'agenda.index', 'tag' => 'RHK'],
-                    'submenu_kinerja_agenda' => ['label' => 'Agenda & Realisasi', 'route' => 'agenda.index', 'tag' => 'SKP'],
-                    'submenu_kinerja_evidence' => ['label' => 'Bukti Fisik (SKP)', 'route' => 'evidence.index', 'tag' => 'BUKTI'],
-                    'submenu_kinerja_individu' => ['label' => 'Agenda Individu', 'route' => 'schedules.index', 'tag' => 'AGENDA'],
                 ]
             ],
             'menu_cuti' => [
@@ -109,20 +163,6 @@ class Setting extends Model
                     'submenu_piket_monitoring' => ['label' => 'Monitoring & Presensi Layanan', 'route' => 'piket.monitoring.index', 'tag' => 'PRESENSI'],
                     'submenu_piket_officers' => ['label' => 'Data Petugas Piket', 'route' => 'piket.officers.index', 'tag' => 'PETUGAS'],
                     'submenu_piket_reports' => ['label' => 'Laporan & Rekapitulasi', 'route' => 'piket.reports.index', 'tag' => 'REKAP'],
-                ]
-            ],
-            'menu_presensi' => [
-                'label' => 'Presensi & Remunerasi',
-                'icon' => '⏱️',
-                'desc' => 'Laporan presensi harian, rapat, SK/Surat tugas, perjalanan dinas, QR code, dan tukin',
-                'submenus' => [
-                    'submenu_presensi_recap' => ['label' => 'Laporan Harian (Log Presensi)', 'route' => 'attendance.recap', 'tag' => 'LOG'],
-                    'submenu_presensi_meeting' => ['label' => 'Presensi Rapat / Kegiatan', 'route' => 'attendance.index', 'tag' => 'KEGIATAN'],
-                    'submenu_presensi_letters' => ['label' => 'SK & Surat Tugas', 'route' => 'letters.index', 'tag' => 'SURAT'],
-                    'submenu_presensi_travel' => ['label' => 'Laporan Perjalanan Dinas', 'route' => 'travel-reports.index', 'tag' => 'LAPORAN'],
-                    'submenu_presensi_qrcode' => ['label' => 'Pembuat QR Code', 'route' => 'qrcode.index', 'tag' => 'QR'],
-                    'submenu_presensi_tukin' => ['label' => 'Tukin (Perhitungan Pegawai)', 'route' => 'tukin.pegawai', 'tag' => 'TUKIN'],
-                    'submenu_presensi_hitung_tukin' => ['label' => 'Hitung Tukin (Admin, Pimpinan & Kepegawaian)', 'route' => 'tukin.index', 'tag' => 'HITUNG'],
                 ]
             ],
             'menu_admin' => [

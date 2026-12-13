@@ -156,6 +156,48 @@
                             <input type="text" name="invitation_subject" value="{{ old('invitation_subject', $letter->invitation_subject) }}" class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
                         </div>
 
+                        <!-- Khusus Model 1: Pilihan Peran Penugasan -->
+                        <div x-show="selectedModel === 'model_1'" x-transition class="md:col-span-2 p-5 bg-orange-50/70 rounded-2xl border-2 border-orange-200 space-y-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xl">🎯</span>
+                                <div>
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-sipega-navy">Pilihan Peran Pegawai (Model 1) <span class="text-red-500">*</span></h4>
+                                    <p class="text-[11px] text-gray-500 font-medium">Pilih peran pegawai untuk menentukan kalimat tujuan kegiatan pada Surat Tugas resmi</p>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                                <label class="relative flex items-start gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all bg-white"
+                                       :class="model1Role === 'Mengikuti' ? 'border-sipega-orange bg-orange-50/40 ring-2 ring-orange-200 shadow-sm' : 'border-gray-200 hover:border-gray-300'">
+                                    <input type="radio" 
+                                           name="model_1_role" 
+                                           value="Mengikuti" 
+                                           x-model="model1Role"
+                                           @change="syncModel1Role('Mengikuti')"
+                                           class="mt-1 text-sipega-orange focus:ring-sipega-orange">
+                                    <div>
+                                        <span class="text-xs font-black text-sipega-navy block">Mengikuti</span>
+                                        <span class="text-[11px] text-gray-500 block mt-0.5">Untuk mengikuti Kegiatan</span>
+                                        <span class="text-[10px] text-emerald-600 font-bold block mt-1">Teks surat: "Untuk mengikuti Kegiatan [Nama Kegiatan], yang akan dilaksanakan pada:"</span>
+                                    </div>
+                                </label>
+
+                                <label class="relative flex items-start gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all bg-white"
+                                       :class="model1Role === 'Narasumber' ? 'border-sipega-orange bg-orange-50/40 ring-2 ring-orange-200 shadow-sm' : 'border-gray-200 hover:border-gray-300'">
+                                    <input type="radio" 
+                                           name="model_1_role" 
+                                           value="Narasumber" 
+                                           x-model="model1Role"
+                                           @change="syncModel1Role('Narasumber')"
+                                           class="mt-1 text-sipega-orange focus:ring-sipega-orange">
+                                    <div>
+                                        <span class="text-xs font-black text-sipega-navy block">Narasumber</span>
+                                        <span class="text-[11px] text-gray-500 block mt-0.5">Untuk menjadi Narasumber Kegiatan</span>
+                                        <span class="text-[10px] text-sipega-orange font-bold block mt-1">Teks surat: "Untuk menjadi Narasumber Kegiatan [Nama Kegiatan], yang akan dilaksanakan pada:"</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
                         <!-- Khusus Model 4: Dasar SK & Tanggal SK Lampiran -->
                         <div x-show="selectedModel === 'model_4'" x-transition class="md:col-span-2 p-5 bg-orange-50/70 rounded-2xl border-2 border-orange-200 space-y-3">
                             <div class="flex items-center gap-2">
@@ -189,23 +231,94 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">Tanggal Mulai <span class="text-red-500">*</span></label>
-                            <input type="date" 
-                                   name="date_start" 
-                                   x-model="dateStart" 
-                                   @change="fetchConflicts()"
-                                   required 
-                                   class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">Tanggal Selesai <span class="text-red-500">*</span></label>
-                            <input type="date" 
-                                   name="date_end" 
-                                   x-model="dateEnd" 
-                                   @change="fetchConflicts()"
-                                   required 
-                                   class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
+                        <!-- Mode & Tanggal Pelaksanaan -->
+                        <div class="md:col-span-2 p-5 bg-slate-50/80 rounded-2xl border border-gray-200 space-y-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <label class="block text-xs font-black text-sipega-navy uppercase tracking-wider">
+                                        Jadwal &amp; Tanggal Pelaksanaan Surat Tugas <span class="text-red-500">*</span>
+                                    </label>
+                                    <p class="text-[11px] text-gray-500 font-medium">Pilih mode rentang berurutan atau beberapa tanggal terpisah jika pelaksanaan tidak berturut-turut.</p>
+                                </div>
+                                <div class="flex items-center gap-2 bg-white p-1 rounded-xl border border-gray-200">
+                                    <button type="button" @click="executionDateMode = 'range'; fetchConflicts()"
+                                            :class="executionDateMode === 'range' ? 'bg-sipega-navy text-white shadow' : 'text-gray-600 hover:bg-gray-100'"
+                                            class="px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer">
+                                        📅 Rentang Berurutan
+                                    </button>
+                                    <button type="button" @click="executionDateMode = 'custom'; ensureCustomDateSeed(); fetchConflicts()"
+                                            :class="executionDateMode === 'custom' ? 'bg-sipega-orange text-white shadow' : 'text-gray-600 hover:bg-gray-100'"
+                                            class="px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer">
+                                        🗓️ Tanggal Terpisah / Berbeda
+                                    </button>
+                                </div>
+                                <input type="hidden" name="execution_date_mode" :value="executionDateMode">
+                            </div>
+
+                            <!-- Mode 1: Rentang Tanggal -->
+                            <div x-show="executionDateMode === 'range'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">Tanggal Mulai <span class="text-red-500">*</span></label>
+                                    <input type="date"
+                                           name="date_start"
+                                           x-model="dateStart"
+                                           @change="fetchConflicts()"
+                                           :required="executionDateMode === 'range'"
+                                           class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">Tanggal Selesai <span class="text-red-500">*</span></label>
+                                    <input type="date"
+                                           name="date_end"
+                                           x-model="dateEnd"
+                                           @change="fetchConflicts()"
+                                           :required="executionDateMode === 'range'"
+                                           class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
+                                </div>
+                            </div>
+
+                            <!-- Mode 2: Tanggal Terpisah -->
+                            <div x-show="executionDateMode === 'custom'" x-transition class="space-y-3 bg-white p-4 rounded-2xl border border-orange-200">
+                                <div class="flex flex-wrap items-end gap-3">
+                                    <div>
+                                        <label class="block text-[10px] font-black text-gray-600 uppercase tracking-wider mb-1">Pilih Tanggal untuk Ditambahkan</label>
+                                        <input type="date" x-model="newCustomDate" class="text-xs font-bold rounded-xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-3 py-2">
+                                    </div>
+                                    <button type="button" @click="addCustomDate()" class="px-4 py-2 bg-sipega-orange hover:bg-orange-600 text-white text-xs font-black rounded-xl transition cursor-pointer">
+                                        ➕ Tambah Tanggal
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="(d, dIdx) in customDates" :key="d">
+                                        <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-orange-50 border border-orange-200 text-sipega-navy rounded-xl text-xs font-black">
+                                            <span x-text="formatDateChip(d)"></span>
+                                            <button type="button" @click="removeCustomDate(dIdx)" class="text-rose-600 hover:text-rose-800 font-black cursor-pointer">✕</button>
+                                            <input type="hidden" name="execution_dates_list[]" :value="d">
+                                        </span>
+                                    </template>
+                                    <template x-if="customDates.length === 0">
+                                        <span class="text-xs text-rose-600 font-bold">Belum ada tanggal dipilih. Tambahkan minimal 1 tanggal pelaksanaan.</span>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Opsional: Tanggal Kegiatan Terpisah & Teks Tanggal Kustom -->
+                            <div class="pt-3 border-t border-gray-200/80">
+                                <label class="inline-flex items-center gap-2 text-xs font-black text-sipega-navy cursor-pointer">
+                                    <input type="checkbox" x-model="hasActivityDateDiff" class="rounded text-sipega-orange focus:ring-sipega-orange">
+                                    <span>📌 Tanggal Kegiatan Berbeda dengan Tanggal Pelaksanaan Tugas / Atur Teks Tanggal Manual (Opsional)</span>
+                                </label>
+                                <div x-show="hasActivityDateDiff" x-transition class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                                    <div>
+                                        <label class="block text-[10px] font-black text-gray-600 uppercase tracking-wider mb-1">Tanggal Kegiatan (Jika berbeda dari perjalanan/tugas)</label>
+                                        <input type="text" name="activity_date_text" x-model="activityDateText" placeholder="Contoh: 14 s.d 15 Desember 2026" class="w-full text-xs font-bold rounded-xl border-gray-200 px-3 py-2.5">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black text-gray-600 uppercase tracking-wider mb-1">Teks Tanggal Pelaksanaan Kustom pada Surat (Opsional)</label>
+                                        <input type="text" name="custom_date_text" x-model="customDateText" placeholder="Kosongkan agar otomatis terformat" class="w-full text-xs font-bold rounded-xl border-gray-200 px-3 py-2.5">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
@@ -262,9 +375,15 @@
                             <h3 class="text-xl font-black text-sipega-navy mt-2">Daftar Pegawai Ditugaskan</h3>
                         </div>
                         <template x-if="selectedModel !== 'model_1'">
-                            <button type="button" @click="addRow()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition flex items-center gap-2 shadow-sm">
-                                <span>➕</span> Tambah Pegawai
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] font-black text-amber-900 cursor-pointer">
+                                    <input type="checkbox" x-model="hasDifferentParticipantDates" @change="if (!hasDifferentParticipantDates) { participants.forEach((_, i) => clearParticipantDates(i)); }" class="rounded text-sipega-orange focus:ring-sipega-orange">
+                                    <span>📅 Tanggal Berbeda per Pegawai</span>
+                                </label>
+                                <button type="button" @click="addRow()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition flex items-center gap-2 shadow-sm">
+                                    <span>➕</span> Tambah Pegawai
+                                </button>
+                            </div>
                         </template>
                     </div>
 
@@ -302,6 +421,11 @@
                                     <th class="py-3 px-4 min-w-[180px]">NIP & Golongan</th>
                                     <th class="py-3 px-4 min-w-[180px]">Jabatan</th>
                                     
+                                    <!-- Kolom Khusus Model 1 (Peran) -->
+                                    <template x-if="selectedModel === 'model_1'">
+                                        <th class="py-3 px-4 min-w-[120px]">Peran</th>
+                                    </template>
+                                    
                                     <template x-if="selectedModel === 'model_4'">
                                         <th class="py-3 px-4 min-w-[140px]">Kab / Kota</th>
                                     </template>
@@ -311,11 +435,15 @@
                                     <template x-if="selectedModel === 'model_4'">
                                         <th class="py-3 px-4 min-w-[160px]">Tempat Spesifik</th>
                                     </template>
-                                    <template x-if="selectedModel === 'model_4'">
-                                        <th class="py-3 px-4 min-w-[140px]">Tanggal</th>
+                                    <template x-if="selectedModel === 'model_4' && hasDifferentParticipantDates">
+                                        <th class="py-3 px-4 min-w-[340px]">Tanggal</th>
                                     </template>
                                     <template x-if="selectedModel === 'model_4'">
                                         <th class="py-3 px-4 min-w-[160px]">Penanggung Jawab</th>
+                                    </template>
+
+                                    <template x-if="selectedModel !== 'model_4' && hasDifferentParticipantDates">
+                                        <th class="py-3 px-4 min-w-[340px]">Tanggal Pelaksanaan Pegawai</th>
                                     </template>
 
                                     <template x-if="showKeterangan || selectedModel === 'model_5'">
@@ -395,6 +523,21 @@
                                                    class="w-full text-xs font-semibold rounded-xl border-gray-200 py-1.5 px-2.5 focus:border-sipega-orange focus:ring-sipega-orange">
                                         </td>
 
+                                        <!-- Khusus Model 1: Status Peran Pegawai -->
+                                        <template x-if="selectedModel === 'model_1'">
+                                            <td class="py-3 px-4">
+                                                <span class="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 border"
+                                                      :class="model1Role === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-700 border-blue-200'"
+                                                      x-text="model1Role === 'Narasumber' ? 'Narasumber' : 'Mengikuti'">
+                                                </span>
+                                            </td>
+                                        </template>
+
+                                        <!-- Hidden input untuk custom_role bila bukan model_4 -->
+                                        <template x-if="selectedModel !== 'model_4'">
+                                            <input type="hidden" :name="`participants[${index}][custom_role]`" :value="selectedModel === 'model_1' ? model1Role : (row.custom_role || 'Petugas')">
+                                        </template>
+
                                         <!-- Khusus Model 4 -->
                                         <template x-if="selectedModel === 'model_4'">
                                             <td class="py-3 px-4 min-w-[170px]">
@@ -458,18 +601,19 @@
                                                 </div>
                                             </td>
                                         </template>
-                                        <template x-if="selectedModel === 'model_4'">
-                                            <td class="py-3 px-4 min-w-[140px]">
-                                                <input type="text" :name="`participants[${index}][execution_dates]`" x-model="row.execution_dates" placeholder="21 s.d 23 Juli 2026" class="w-full text-xs rounded-xl border-gray-200 py-2">
-                                            </td>
+                                        <template x-if="selectedModel === 'model_4' && hasDifferentParticipantDates">
+                                            @include('admin.letters.partials.participant-date-cell')
                                         </template>
                                         <template x-if="selectedModel === 'model_4'">
                                             <td class="py-3 px-4 min-w-[160px]">
                                                 <input type="text" :name="`participants[${index}][person_in_charge]`" x-model="row.person_in_charge" placeholder="Dr. Jarwoko, M.Pd." class="w-full text-xs rounded-xl border-gray-200 py-2">
                                             </td>
                                         </template>
+                                        <template x-if="selectedModel !== 'model_4' && hasDifferentParticipantDates">
+                                            @include('admin.letters.partials.participant-date-cell')
+                                        </template>
 
-                                        <template x-if="showKeterangan || selectedModel === 'model_5'">
+                                    <template x-if="showKeterangan || selectedModel === 'model_5'">
                                             <td class="py-3 px-4">
                                                 <input type="text" :name="`participants[${index}][keterangan]`" x-model="row.keterangan" placeholder="SPMI / LITNUM..." class="w-full text-xs font-bold rounded-xl border-gray-200 py-2">
                                             </td>
@@ -681,7 +825,10 @@
     </div>
 
     @php
-        $initialParticipants = $letter->users->map(function($u) {
+        $firstRole = $letter->users->first()?->pivot?->custom_role;
+        $defaultModel1Role = ($firstRole === 'Narasumber') ? 'Narasumber' : 'Mengikuti';
+
+        $initialParticipants = $letter->users->map(function($u) use ($letter, $defaultModel1Role) {
             $rawVenue = $u->pivot->venue ?? '';
             $splitVenues = !empty($rawVenue) ? array_values(array_filter(explode("\n", $rawVenue))) : [''];
             if (empty($splitVenues)) $splitVenues = [''];
@@ -691,12 +838,16 @@
                 'nip' => $u->pivot->user_nip ?? (($u->nip && $u->nip !== '-') ? $u->nip : ''),
                 'golongan' => \App\Models\User::formatPangkatGolongan($u->pivot->user_golongan) ?? ($u->pangkat_golongan ?? ($u->golongan ?? 'Pembina, IV/a')),
                 'position' => $u->pivot->user_position ?? ($u->position ?? 'Widyaprada Ahli Madya'),
-                'custom_role' => $u->pivot->custom_role ?? 'Petugas',
+                'custom_role' => $u->pivot->custom_role ?? ($letter->st_model === 'model_1' ? $defaultModel1Role : 'Petugas'),
                 'keterangan' => $u->pivot->keterangan ?? '',
                 'city_destination' => $u->pivot->city_destination ?? '',
                 'venue' => $rawVenue,
                 'venues' => $splitVenues,
                 'execution_dates' => $u->pivot->execution_dates ?? '',
+                'execution_dates_list' => \App\Models\Letter::normalizeDateArray($u->pivot->execution_dates_list ?? []),
+                'date_start' => '',
+                'date_end' => '',
+                'new_date' => '',
                 'person_in_charge' => $u->pivot->person_in_charge ?? 'Dr. Jarwoko, M.Pd.',
             ];
         });
@@ -706,12 +857,16 @@
                 'nip' => '',
                 'golongan' => '',
                 'position' => '',
-                'custom_role' => 'Petugas',
+                'custom_role' => ($letter->st_model === 'model_1' ? $defaultModel1Role : 'Petugas'),
                 'keterangan' => '',
                 'city_destination' => '',
                 'venue' => '',
                 'venues' => [''],
                 'execution_dates' => '',
+                'execution_dates_list' => [],
+                'date_start' => '',
+                'date_end' => '',
+                'new_date' => '',
                 'person_in_charge' => 'Dr. Jarwoko, M.Pd.'
             ]];
         }
@@ -723,11 +878,19 @@
         function suratTugasEditApp() {
             return {
                 selectedModel: '{{ old('st_model', $letter->st_model ?? 'model_1') }}',
+                model1Role: '{{ old('model_1_role', $defaultModel1Role) }}',
                 category: '{{ old('category', $letter->category ?? 'DLK') }}',
                 skNumber: '{{ old('sk_number', $letter->sk_number ?? '1188/C6.24/DM.00.02/2026') }}',
                 skDate: '{{ old('sk_date', $letter->sk_date ? $letter->sk_date->format('Y-m-d') : '2026-09-28') }}',
                 dateStart: '{{ old('date_start', $letter->date_start ? $letter->date_start->format('Y-m-d') : '') }}',
                 dateEnd: '{{ old('date_end', $letter->date_end ? $letter->date_end->format('Y-m-d') : '') }}',
+                executionDateMode: '{{ old('execution_date_mode', $letter->execution_date_mode ?? 'range') }}',
+                customDates: @json(\App\Models\Letter::normalizeDateArray(old('execution_dates_list', $letter->execution_dates_list ?? []))),
+                newCustomDate: '{{ date('Y-m-d') }}',
+                hasActivityDateDiff: {{ old('activity_date_text', $letter->activity_date_text) || old('custom_date_text', $letter->custom_date_text) ? 'true' : 'false' }},
+                activityDateText: '{{ old('activity_date_text', $letter->activity_date_text ?? '') }}',
+                customDateText: '{{ old('custom_date_text', $letter->custom_date_text ?? '') }}',
+                hasDifferentParticipantDates: false,
                 locationText: '{{ old('location', $letter->location) }}',
                 addressText: '{{ old('address', $letter->address ?? '') }}',
                 showKeterangan: {{ old('show_keterangan', $letter->show_keterangan) ? 'true' : 'false' }},
@@ -749,11 +912,36 @@
                         if (!p.venues || !Array.isArray(p.venues)) {
                             p.venues = p.venue ? p.venue.split('\n') : [''];
                         }
+                        if (!Array.isArray(p.execution_dates_list)) {
+                            p.execution_dates_list = [];
+                        }
+                        if (!p.date_start && !p.date_end && p.execution_dates_list.length > 0 && this.isContiguousDateList(p.execution_dates_list)) {
+                            p.date_start = p.execution_dates_list[0];
+                            p.date_end = p.execution_dates_list[p.execution_dates_list.length - 1];
+                        }
+                        if (!p.execution_dates && p.execution_dates_list.length > 0) {
+                            p.execution_dates = this.formatIndonesianDateRange(p.execution_dates_list);
+                        }
+                        if (p.execution_dates || p.execution_dates_list.length > 0) {
+                            this.hasDifferentParticipantDates = true;
+                        }
                     });
                     if (this.selectedModel === 'model_5') {
                         this.showKeterangan = true;
                     }
+                    if (this.selectedModel === 'model_1') {
+                        if (this.participants && this.participants.length > 0) {
+                            this.participants[0].custom_role = this.model1Role;
+                        }
+                    }
                     this.fetchConflicts();
+                },
+
+                syncModel1Role(role) {
+                    this.model1Role = role;
+                    if (this.participants && this.participants.length > 0) {
+                        this.participants[0].custom_role = role;
+                    }
                 },
 
                 addVenue(rowIndex) {
@@ -776,15 +964,191 @@
                     this.participants[rowIndex].venue = venues.map(v => v.trim()).filter(Boolean).join('\n');
                 },
 
+                ensureCustomDateSeed() {
+                    if (this.customDates.length === 0 && this.dateStart) {
+                        this.customDates = [this.dateStart];
+                    }
+                },
+
+                addCustomDate() {
+                    if (!this.newCustomDate) return;
+                    if (!this.customDates.includes(this.newCustomDate)) {
+                        this.customDates.push(this.newCustomDate);
+                        this.customDates.sort();
+                        this.fetchConflicts();
+                    }
+                },
+
+                removeCustomDate(idx) {
+                    this.customDates.splice(idx, 1);
+                    this.fetchConflicts();
+                },
+
+                expandDateRange(startStr, endStr) {
+                    if (!startStr) return [];
+                    const [sy, sm, sd] = startStr.split('-').map(Number);
+                    const [ey, em, ed] = (endStr || startStr).split('-').map(Number);
+                    const start = new Date(Date.UTC(sy, sm - 1, sd));
+                    let end = new Date(Date.UTC(ey, em - 1, ed));
+                    if (end < start) end = new Date(start.getTime());
+
+                    const out = [];
+                    for (let cur = new Date(start.getTime()); cur <= end; cur.setUTCDate(cur.getUTCDate() + 1)) {
+                        const y = cur.getUTCFullYear();
+                        const m = String(cur.getUTCMonth() + 1).padStart(2, '0');
+                        const d = String(cur.getUTCDate()).padStart(2, '0');
+                        out.push(`${y}-${m}-${d}`);
+                    }
+                    return out;
+                },
+
+                isContiguousDateList(dates) {
+                    if (!Array.isArray(dates) || dates.length <= 1) return true;
+                    const sorted = [...new Set(dates)].sort();
+                    for (let i = 1; i < sorted.length; i++) {
+                        const [py, pm, pd] = sorted[i - 1].split('-').map(Number);
+                        const [cy, cm, cd] = sorted[i].split('-').map(Number);
+                        const prev = Date.UTC(py, pm - 1, pd);
+                        const curr = Date.UTC(cy, cm - 1, cd);
+                        if ((curr - prev) !== 86400000) return false;
+                    }
+                    return true;
+                },
+
+                formatIndonesianDateRange(dates) {
+                    if (!Array.isArray(dates) || dates.length === 0) return '';
+                    const monthsFull = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+                    const sorted = [...new Set(dates)].sort();
+                    const parseParts = (str) => {
+                        const [y, m, d] = str.split('-');
+                        return { y, m, d, monthName: monthsFull[parseInt(m, 10) - 1] || m };
+                    };
+
+                    if (sorted.length === 1) {
+                        const p = parseParts(sorted[0]);
+                        return `${p.d} ${p.monthName} ${p.y}`;
+                    }
+
+                    const first = parseParts(sorted[0]);
+                    const last = parseParts(sorted[sorted.length - 1]);
+
+                    if (this.isContiguousDateList(sorted)) {
+                        if (first.y === last.y && first.m === last.m) {
+                            return `${first.d} s.d ${last.d} ${last.monthName} ${last.y}`;
+                        }
+                        if (first.y === last.y) {
+                            return `${first.d} ${first.monthName} s.d ${last.d} ${last.monthName} ${last.y}`;
+                        }
+                        return `${first.d} ${first.monthName} ${first.y} s.d ${last.d} ${last.monthName} ${last.y}`;
+                    }
+
+                    const sameMonthYear = sorted.every(d => d.slice(0, 7) === `${first.y}-${first.m}`);
+                    if (sameMonthYear) {
+                        const dayNums = sorted.map(d => parseParts(d).d);
+                        const lastNum = dayNums.pop();
+                        return `${dayNums.join(', ')} dan ${lastNum} ${first.monthName} ${first.y}`;
+                    }
+
+                    const fullItems = sorted.map(d => {
+                        const p = parseParts(d);
+                        return `${p.d} ${p.monthName} ${p.y}`;
+                    });
+                    const lastFull = fullItems.pop();
+                    return `${fullItems.join(', ')} dan ${lastFull}`;
+                },
+
+                applyParticipantRange(rowIdx) {
+                    const row = this.participants[rowIdx];
+                    if (!row.date_start && row.date_end) {
+                        row.date_start = row.date_end;
+                    }
+                    if (row.date_start && !row.date_end) {
+                        row.date_end = row.date_start;
+                    }
+                    if (!row.date_start && !row.date_end) {
+                        return;
+                    }
+                    if (row.date_end < row.date_start) {
+                        row.date_end = row.date_start;
+                    }
+                    row.execution_dates_list = this.expandDateRange(row.date_start, row.date_end);
+                    row.execution_dates = this.formatIndonesianDateRange(row.execution_dates_list);
+                },
+
+                clearParticipantDates(rowIdx) {
+                    const row = this.participants[rowIdx];
+                    row.date_start = '';
+                    row.date_end = '';
+                    row.new_date = '';
+                    row.execution_dates_list = [];
+                    row.execution_dates = '';
+                },
+
+                addParticipantDate(rowIdx) {
+                    const row = this.participants[rowIdx];
+                    const d = row.new_date;
+                    if (!d) return;
+                    if (!Array.isArray(row.execution_dates_list)) {
+                        row.execution_dates_list = [];
+                    }
+                    if (!row.execution_dates_list.includes(d)) {
+                        row.execution_dates_list.push(d);
+                        row.execution_dates_list.sort();
+                        if (this.isContiguousDateList(row.execution_dates_list)) {
+                            row.date_start = row.execution_dates_list[0];
+                            row.date_end = row.execution_dates_list[row.execution_dates_list.length - 1];
+                        } else {
+                            row.date_start = '';
+                            row.date_end = '';
+                        }
+                        row.execution_dates = this.formatIndonesianDateRange(row.execution_dates_list);
+                    }
+                },
+
+                removeParticipantDate(rowIdx, dIdx) {
+                    const row = this.participants[rowIdx];
+                    row.execution_dates_list.splice(dIdx, 1);
+                    if (row.execution_dates_list.length === 0) {
+                        row.date_start = '';
+                        row.date_end = '';
+                        row.execution_dates = '';
+                    } else {
+                        if (this.isContiguousDateList(row.execution_dates_list)) {
+                            row.date_start = row.execution_dates_list[0];
+                            row.date_end = row.execution_dates_list[row.execution_dates_list.length - 1];
+                        } else {
+                            row.date_start = '';
+                            row.date_end = '';
+                        }
+                        row.execution_dates = this.formatIndonesianDateRange(row.execution_dates_list);
+                    }
+                },
+
+                formatDateChip(dateStr) {
+                    if (!dateStr) return '';
+                    const parts = dateStr.split('-');
+                    if (parts.length !== 3) return dateStr;
+                    const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+                    return `${parts[2]} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${parts[0]}`;
+                },
+
                 async fetchConflicts() {
-                    if (!this.dateStart) return;
+                    if (this.executionDateMode === 'range' && !this.dateStart) return;
+                    if (this.executionDateMode === 'custom' && this.customDates.length === 0) {
+                        this.busyUsers = {};
+                        return;
+                    }
                     this.isLoadingConflicts = true;
                     try {
                         const params = new URLSearchParams({
-                            date_start: this.dateStart,
-                            date_end: this.dateEnd || this.dateStart,
+                            execution_date_mode: this.executionDateMode,
+                            date_start: this.dateStart || '',
+                            date_end: this.dateEnd || this.dateStart || '',
                             exclude_letter_id: '{{ $letter->id }}'
                         });
+                        if (this.executionDateMode === 'custom') {
+                            this.customDates.forEach(d => params.append('execution_dates_list[]', d));
+                        }
                         const res = await fetch(`{{ route('letters.check_conflicts') }}?${params.toString()}`);
                         const data = await res.json();
                         if (data.success) {
@@ -805,6 +1169,12 @@
                     if (model === 'model_1') {
                         if (this.participants.length > 1) {
                             this.participants = [this.participants[0]];
+                        }
+                        if (!this.model1Role) {
+                            this.model1Role = 'Mengikuti';
+                        }
+                        if (this.participants[0]) {
+                            this.participants[0].custom_role = this.model1Role;
                         }
                     } else if (model === 'model_3') {
                         if (!this.locationText || this.locationText === '') {
@@ -827,6 +1197,10 @@
                         venue: '',
                         venues: [''],
                         execution_dates: '',
+                        execution_dates_list: [],
+                        date_start: '',
+                        date_end: '',
+                        new_date: '',
                         person_in_charge: 'Dr. Jarwoko, M.Pd.'
                     });
                 },

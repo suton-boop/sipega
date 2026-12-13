@@ -49,17 +49,26 @@ class TukinService
             ->pluck('date')
             ->toArray();
 
-        // Fetch Official Admin Letters (Date Ranges + Approved)
-        $approvedLetters = DB::table('letter_user')
-            ->join('letters', 'letter_user.letter_id', '=', 'letters.id')
-            ->where('letter_user.user_id', $user->id)
+        // Fetch Official Admin Letters (Mendukung tanggal terpisah / per peserta)
+        $approvedLetters = $user->letters()
             ->where('status', 'Approved')
-            ->where(function($q) use ($startOfMonth, $endOfMonth) {
-                $q->whereBetween('date_start', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-                  ->orWhereBetween('date_end', [$startOfMonth->toDateString(), $endOfMonth->toDateString()]);
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->where(function ($sub) use ($startOfMonth, $endOfMonth) {
+                    $sub->where('date_start', '<=', $endOfMonth->toDateString())
+                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()]);
+                })->orWhereNotNull('letter_user.execution_dates_list');
             })
-            ->select('date_start', 'date_end')
             ->get();
+
+        foreach ($approvedLetters as $al) {
+            foreach ($al->getExecutionDatesForUser($user->id) as $dStr) {
+                if ($dStr >= $startOfMonth->toDateString() && $dStr <= $endOfMonth->toDateString()) {
+                    $activeAssignmentDays[] = $dStr;
+                }
+            }
+        }
+
+        $activeAssignmentDays = array_values(array_unique($activeAssignmentDays));
 
         $holidays = CalendarEvent::whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
             ->whereIn('type', ['Holiday', 'Shared Leave'])
@@ -97,15 +106,7 @@ class TukinService
                 $summary['total_present']++;
             } else {
                 // Check if user is on ST (AssignmentLetter) or SK/ST (Letter)
-                $isOnAssignment = in_array($dateStr, $activeAssignmentDays);
-                if (!$isOnAssignment) {
-                    foreach ($approvedLetters as $l) {
-                        if ($date->between($l->date_start, $l->date_end)) {
-                            $isOnAssignment = true;
-                            break;
-                        }
-                    }
-                }
+                $isOnAssignment = in_array($dateStr, $activeAssignmentDays, true);
 
                 if ($isOnAssignment) {
                     $type = 'Tugas Luar (ST)';

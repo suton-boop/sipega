@@ -156,4 +156,22 @@ class EmployeeReportController extends Controller
         $filename = 'Raport_Capaian_Pegawai_' . date('Ymd_His') . '.pdf';
         return $pdf->download($filename);
     }
+
+    /**
+     * Tampilkan Rincian Nilai Performa Pegawai dari Hari ke Hari
+     */
+    public function dailyHistory(Request $request)
+    {
+        $authUser = auth()->user();
+        $isPrivileged = in_array($authUser->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']) || $authUser->hasRole('Ketua GM');
+
+        $selectedUserId = $isPrivileged ? (int) $request->get('user_id', $authUser->id) : $authUser->id;
+        $user = User::find($selectedUserId) ?: $authUser;
+        $month = $request->get('month');
+
+        $timeline = (new PerformanceService())->getDailyTimelineForUser($user, $month);
+        $allPegawai = $isPrivileged ? User::realPegawai()->orderBy('name')->get() : collect([$authUser]);
+
+        return view('performance.daily', compact('user', 'timeline', 'allPegawai', 'isPrivileged'));
+    }
 }

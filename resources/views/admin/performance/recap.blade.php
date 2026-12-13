@@ -328,13 +328,16 @@
                                 </td>
 
                                 <!-- RINCIAN BOBOT (40% Hadir, 30% Agenda, 30% Tugas) -->
-                                <td class="py-4 px-6 text-center">
+                                <td class="py-4 px-6 text-center space-y-1.5">
                                     <div class="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-xl border border-gray-100 text-[10px] font-bold text-gray-600" title="Komposisi penilaian kinerja">
                                         <span title="Absensi: Bobot 40%">⏱️ 40%</span>
                                         <span class="text-gray-300">&bull;</span>
                                         <span title="Agenda Harian: Bobot 30%">📋 30%</span>
                                         <span class="text-gray-300">&bull;</span>
                                         <span title="Tugas / Laporan Perjadin: Bobot 30%">📜 30%</span>
+                                    </div>
+                                    <div>
+                                        <a href="{{ route('performance.daily', ['user_id' => $emp->id]) }}" class="text-[10px] font-black text-blue-600 hover:underline">📈 Detail Hari ke Hari &rarr;</a>
                                     </div>
                                 </td>
                             </tr>

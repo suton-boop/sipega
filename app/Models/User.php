@@ -172,6 +172,14 @@ class User extends Authenticatable
         return (new \App\Services\TukinService())->calculateForUser($this, $monthYear);
     }
 
+    /**
+     * Accessor rincian bobot performa (Absensi 40%, Agenda 30%, Penugasan 30%)
+     */
+    public function getPerformanceBreakdownAttribute(): array
+    {
+        return (new \App\Services\PerformanceService())->calculatePeriodForUser($this);
+    }
+
     protected function casts(): array
     {
         return [

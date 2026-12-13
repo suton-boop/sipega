@@ -155,16 +155,26 @@
                                         <span class="text-[10px] font-bold text-gray-500 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 w-fit">
                                             {{ $letter->model_label }}
                                         </span>
+                                        @if($letter->st_model === 'model_1' && $letter->users->isNotEmpty())
+                                            @php
+                                                $roleM1 = $letter->users->first()->pivot->custom_role ?? 'Mengikuti';
+                                            @endphp
+                                            <span class="text-[9px] font-black px-1.5 py-0.5 rounded border w-fit {{ $roleM1 === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-700 border-blue-200' }}">
+                                                {{ $roleM1 }}
+                                            </span>
+                                        @endif
                                     </div>
                                 </td>
                                 <td class="py-4 px-6">
                                     <span class="font-black text-sipega-navy text-sm block">{{ $letter->number ?? 'DRAFT-XXXX' }}</span>
                                     <span class="text-[10px] font-bold text-gray-400 mt-1 block">
-                                        📅 {{ \Carbon\Carbon::parse($letter->date_start)->translatedFormat('d M Y') }}
-                                        @if($letter->date_end && $letter->date_end != $letter->date_start)
-                                            s.d {{ \Carbon\Carbon::parse($letter->date_end)->translatedFormat('d M Y') }}
-                                        @endif
+                                        📅 {{ $letter->formatted_execution_dates }}
                                     </span>
+                                    @if(!empty($letter->activity_date_text))
+                                        <span class="text-[10px] font-semibold text-blue-600 mt-0.5 block">
+                                            Kegiatan: {{ $letter->activity_date_text }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-4 px-6 max-w-sm">
                                     <p class="font-black text-gray-800 line-clamp-2">{{ $letter->title }}</p>

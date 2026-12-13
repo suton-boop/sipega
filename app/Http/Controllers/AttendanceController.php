@@ -45,16 +45,19 @@ class AttendanceController extends Controller
         // Tambahkan tanggal dari Surat Tugas Formal (Letter) yang berstatus Approved
         $approvedLetters = $user->letters()
             ->where('status', 'Approved')
-            ->where('date_start', '<=', $endOfMonth->toDateString())
-            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()])
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->where(function ($sub) use ($startOfMonth, $endOfMonth) {
+                    $sub->where('date_start', '<=', $endOfMonth->toDateString())
+                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()]);
+                })->orWhereNotNull('letter_user.execution_dates_list');
+            })
             ->get();
 
         foreach ($approvedLetters as $al) {
-            $cur = Carbon::parse($al->date_start);
-            $end = Carbon::parse($al->date_end ?? $al->date_start);
-            while ($cur->lte($end)) {
-                $activeAssignmentDays[] = $cur->toDateString();
-                $cur->addDay();
+            foreach ($al->getExecutionDatesForUser($user->id) as $dStr) {
+                if ($dStr >= $startOfMonth->toDateString() && $dStr <= $endOfMonth->toDateString()) {
+                    $activeAssignmentDays[] = $dStr;
+                }
             }
         }
         $activeAssignmentDays = array_values(array_unique($activeAssignmentDays));
@@ -409,16 +412,19 @@ class AttendanceController extends Controller
 
             $approvedLetters = $selectedUser->letters()
                 ->where('status', 'Approved')
-                ->where('date_start', '<=', $endOfMonth->toDateString())
-                ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()])
+                ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                    $q->where(function ($sub) use ($startOfMonth, $endOfMonth) {
+                        $sub->where('date_start', '<=', $endOfMonth->toDateString())
+                            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$startOfMonth->toDateString()]);
+                    })->orWhereNotNull('letter_user.execution_dates_list');
+                })
                 ->get();
 
             foreach ($approvedLetters as $al) {
-                $cur = Carbon::parse($al->date_start);
-                $end = Carbon::parse($al->date_end ?? $al->date_start);
-                while ($cur->lte($end)) {
-                    $activeAssignmentDays[] = $cur->toDateString();
-                    $cur->addDay();
+                foreach ($al->getExecutionDatesForUser($selectedUser->id) as $dStr) {
+                    if ($dStr >= $startOfMonth->toDateString() && $dStr <= $endOfMonth->toDateString()) {
+                        $activeAssignmentDays[] = $dStr;
+                    }
                 }
             }
             $activeAssignmentDays = array_values(array_unique($activeAssignmentDays));
@@ -851,5 +857,120 @@ class AttendanceController extends Controller
         $monthName = Carbon::parse($month . '-01')->translatedFormat('F Y');
 
         return back()->with('success', "Menit TL & PSW untuk SEMUA Pegawai ({$totalUsers} pegawai, {$countUpdated} hari transaksi) periode {$monthName} berhasil dihitung ulang ({$polaName}).");
+    }
+
+    /**
+     * 1. Presensi Harian (Status Kehadiran Hari Ini / Tanggal Terpilih)
+     */
+    public function daily(Request $request)
+    {
+        $authUser = auth()->user();
+        $isPrivileged = in_array($authUser->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']) || $authUser->hasRole('Ketua GM');
+        $date = $request->get('date', Carbon::now('Asia/Makassar')->toDateString());
+        $parsedDate = Carbon::parse($date);
+
+        $myLog = AttendanceLog::where('user_id', $authUser->id)
+            ->whereDate('date', $date)
+            ->first();
+
+        $holiday = CalendarEvent::whereDate('date', $date)
+            ->whereIn('type', ['Holiday', 'Shared Leave'])
+            ->first();
+
+        $dailyRows = collect();
+        $stats = ['hadir' => 0, 'tl' => 0, 'dl' => 0, 'belum_rekam' => 0];
+
+        if ($isPrivileged) {
+            $employees = User::realPegawai()->orderBy('name')->get();
+            $logsByUser = AttendanceLog::whereDate('date', $date)->get()->keyBy('user_id');
+
+            foreach ($employees as $emp) {
+                $log = $logsByUser->get($emp->id);
+                $status = $log?->status ?: (($log?->check_in || $log?->check_out) ? 'Hadir' : 'Belum Ada Log');
+                if (in_array($status, ['DL', 'Tugas Luar (ST)'])) {
+                    $stats['dl']++;
+                } elseif ($log && ($log->check_in || $log->check_out || $status === 'Hadir')) {
+                    $stats['hadir']++;
+                    if (($log->tl_minutes ?? 0) > 0) {
+                        $stats['tl']++;
+                    }
+                } else {
+                    $stats['belum_rekam']++;
+                }
+
+                $dailyRows->push([
+                    'user' => $emp,
+                    'log' => $log,
+                    'status' => $status,
+                ]);
+            }
+        }
+
+        return view('attendance.daily', compact('authUser', 'isPrivileged', 'date', 'parsedDate', 'myLog', 'holiday', 'dailyRows', 'stats'));
+    }
+
+    /**
+     * 2. Log Presensi (Catatan Rekam Kehadiran Kronologis)
+     */
+    public function log(Request $request)
+    {
+        $authUser = auth()->user();
+        $isPrivileged = in_array($authUser->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']) || $authUser->hasRole('Ketua GM');
+
+        $selectedUserId = $isPrivileged ? (int) $request->get('user_id', $authUser->id) : $authUser->id;
+        $user = User::find($selectedUserId) ?: $authUser;
+        $monthYear = $request->get('month', Carbon::now('Asia/Makassar')->format('Y-m'));
+        $statusFilter = $request->get('status', 'all');
+
+        $startOfMonth = Carbon::parse($monthYear . '-01')->startOfMonth();
+        $endOfMonth = $startOfMonth->copy()->endOfMonth();
+
+        $query = AttendanceLog::where('user_id', $user->id)
+            ->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+            ->orderByDesc('date');
+
+        if ($statusFilter === 'tl') {
+            $query->where('tl_minutes', '>', 0);
+        } elseif ($statusFilter === 'psw') {
+            $query->where('psw_minutes', '>', 0);
+        } elseif ($statusFilter !== 'all') {
+            $query->where('status', $statusFilter);
+        }
+
+        $logs = $query->get();
+        $allPegawai = $isPrivileged ? User::realPegawai()->orderBy('name')->get() : collect([$authUser]);
+
+        return view('attendance.log', compact('user', 'logs', 'monthYear', 'statusFilter', 'allPegawai', 'isPrivileged'));
+    }
+
+    /**
+     * 3. Rekapitulasi Presensi (Ringkasan Bulanan Pegawai & Satker)
+     */
+    public function summary(Request $request)
+    {
+        $authUser = auth()->user();
+        $isPrivileged = in_array($authUser->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']) || $authUser->hasRole('Ketua GM');
+        $monthYear = $request->get('month', Carbon::now('Asia/Makassar')->format('Y-m'));
+
+        $selectedUserId = $isPrivileged ? (int) $request->get('user_id', $authUser->id) : $authUser->id;
+        $user = User::find($selectedUserId) ?: $authUser;
+
+        $recap = $this->buildRecapData($user, $monthYear);
+        $recapData = $recap['recapData'];
+        $summary = $recap['summary'];
+        $allPegawai = $isPrivileged ? User::realPegawai()->orderBy('name')->get() : collect([$authUser]);
+
+        $satkerRecap = collect();
+        if ($isPrivileged) {
+            foreach ($allPegawai->take(100) as $pegawai) {
+                $pRecap = $this->buildRecapData($pegawai, $monthYear);
+                $satkerRecap->push([
+                    'user' => $pegawai,
+                    'summary' => $pRecap['summary'],
+                ]);
+            }
+        }
+
+        return view('attendance.summary', compact('user', 'monthYear', 'recapData', 'summary', 'allPegawai', 'isPrivileged', 'satkerRecap'));
     }
 }

@@ -116,15 +116,14 @@ class AutoEvaluationService
             $agenda->status = 'Verified';
             $agenda->save();
 
-            // Perbarui skor rata-rata performa pegawai
+            // Perbarui skor performa terintegrasi (Absensi 40% + Agenda/Rating 30% + Tugas 30%)
+            $perfResult = (new PerformanceService())->updateScore($emp);
             $avgScore = DailyAgenda::where('user_id', $emp->id)
                 ->whereNotNull('leader_rating')
                 ->avg('leader_rating');
 
             if ($avgScore !== null) {
                 $emp->update([
-                    'performance_score' => round($avgScore, 2),
-                    'performance_color' => $avgScore >= 80 ? 'Hijau' : ($avgScore >= 60 ? 'Kuning' : 'Merah'),
                     'performance_predicate' => $avgScore >= 90 ? 'Sangat Baik' : ($avgScore >= 75 ? 'Baik' : 'Butuh Perbaikan')
                 ]);
             }

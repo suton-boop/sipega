@@ -90,25 +90,30 @@ class DutySimulationController extends Controller
         $users = $userQuery->orderBy('name')->get();
 
         // 4. Cari Surat Tugas Approved yang beririsan dengan [dateStart, dateEnd]
+        $targetDates = Letter::expandDateRange($dateStart, $dateEnd);
         $approvedLetters = Letter::where('status', 'Approved')
-            ->where('date_start', '<=', $dateEnd)
-            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$dateStart])
+            ->where(function ($q) use ($dateStart, $dateEnd) {
+                $q->where(function ($sub) use ($dateStart, $dateEnd) {
+                    $sub->where('date_start', '<=', $dateEnd)
+                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$dateStart]);
+                })->orWhereHas('users', function ($u) {
+                    $u->whereNotNull('letter_user.execution_dates_list');
+                });
+            })
             ->with('users')
             ->get();
 
         // Bangun peta konflik jadwal: user_id => array detail surat tugas
         $conflictMap = [];
         foreach ($approvedLetters as $letter) {
-            $stStart = Carbon::parse($letter->date_start);
-            $stEnd = Carbon::parse($letter->date_end ?? $letter->date_start);
-
-            if ($stStart->format('Y-m-d') === $stEnd->format('Y-m-d')) {
-                $rangeText = $stStart->translatedFormat('d F Y');
-            } else {
-                $rangeText = $stStart->translatedFormat('d') . ' s.d ' . $stEnd->translatedFormat('d F Y');
-            }
-
             foreach ($letter->users as $u) {
+                $userDates = $letter->getExecutionDatesForUser($u->id);
+                if (empty(array_intersect($targetDates, $userDates))) {
+                    continue;
+                }
+
+                $rangeText = $letter->getFormattedParticipantDates($u->pivot);
+
                 if (!isset($conflictMap[$u->id])) {
                     $conflictMap[$u->id] = [];
                 }

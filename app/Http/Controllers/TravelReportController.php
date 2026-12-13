@@ -191,6 +191,10 @@ class TravelReportController extends Controller
             }
         }
 
+        if ($user->isRealPegawai()) {
+            (new \App\Services\PerformanceService())->updateScore($user);
+        }
+
         return redirect()->route('travel-reports.show', $report->id)
             ->with('success', 'Laporan Perjalanan Dinas berhasil dibuat dan disimpan.');
     }
@@ -328,6 +332,10 @@ class TravelReportController extends Controller
             'signature_image' => $signaturePath,
             'photos' => $updatedPhotos,
         ]);
+
+        if (auth()->user()->isRealPegawai()) {
+            (new \App\Services\PerformanceService())->updateScore(auth()->user());
+        }
 
         return redirect()->route('travel-reports.show', $report->id)
             ->with('success', 'Laporan Perjalanan Dinas berhasil diperbarui.');

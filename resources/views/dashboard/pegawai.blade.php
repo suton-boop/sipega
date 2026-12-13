@@ -12,13 +12,14 @@
             @php
                 $perfData = $user->performance_breakdown ?? ['breakdown' => ['attendance' => 0, 'agenda' => 0, 'task' => 0]];
                 $breakdown = $perfData['breakdown'] ?? ['attendance' => 0, 'agenda' => 0, 'task' => 0];
+                $displayScore = (float) ($user->performance_score ?? $perfData['score'] ?? 0);
                 
-                $statusColor = 'blue'; $label = 'Sangat Istimewa'; $icon = '💎';
-                $perfColor = $user->performance_color ?? 'Hijau';
+                $perfColor = $user->performance_color ?? ($perfData['color'] ?? 'Merah');
+                $statusColor = 'red'; $label = 'Perlu Pembinaan'; $icon = '⚠️';
 
-                if ($perfColor == 'Merah') { $statusColor = 'red'; $label = 'Peringatan Keras'; $icon = '⚠️'; }
-                elseif ($perfColor == 'Kuning') { $statusColor = 'yellow'; $label = 'Perlu Pembinaan'; $icon = '🔔'; }
+                if ($perfColor == 'Biru') { $statusColor = 'blue'; $label = 'Sangat Baik'; $icon = '💎'; }
                 elseif ($perfColor == 'Hijau') { $statusColor = 'green'; $label = 'Disiplin / Baik'; $icon = '✅'; }
+                elseif ($perfColor == 'Kuning') { $statusColor = 'yellow'; $label = 'Cukup / Perlu Perhatian'; $icon = '🔔'; }
                 
                 $colorClasses = [
                     'blue' => ['bg' => 'bg-blue-600', 'text' => 'text-blue-600', 'light' => 'bg-blue-50', 'border' => 'border-blue-200'],
@@ -40,11 +41,11 @@
                                     <circle cx="96" cy="96" r="88" stroke="currentColor" stroke-width="12" fill="transparent" class="text-gray-100" />
                                     <circle cx="96" cy="96" r="88" stroke="currentColor" stroke-width="12" fill="transparent" 
                                         stroke-dasharray="{{ 552.92 }}" 
-                                        stroke-dashoffset="{{ 552.92 * (1 - $user->performance_score/100) }}" 
+                                        stroke-dashoffset="{{ 552.92 * (1 - min(100, max(0, $displayScore))/100) }}" 
                                         class="{{ $colorClasses['text'] }} transition-all duration-1000 ease-out" />
                                 </svg>
                                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                    <span class="text-5xl font-black text-sipega-navy">{{ number_format($user->performance_score ?? 0, 1) }}</span>
+                                    <span class="text-5xl font-black text-sipega-navy">{{ number_format($displayScore, 1) }}</span>
                                     <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Skor Akhir</span>
                                 </div>
                             </div>
@@ -72,10 +73,139 @@
                                         <p class="text-xl font-black text-sipega-navy">{{ $breakdown['task'] }}<span class="text-[10px] text-gray-300">/30</span></p>
                                     </div>
                                 </div>
-                                <p class="text-[10px] text-gray-400 mt-6 font-bold uppercase tracking-widest">Update Terakhir: {{ now('Asia/Makassar')->format('d/m/Y H:i') }} WITA</p>
+                                <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+                                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Update Terakhir: {{ now('Asia/Makassar')->format('d/m/Y H:i') }} WITA</p>
+                                    <a href="{{ route('performance.daily') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-sipega-navy hover:bg-sipega-orange text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition">
+                                        <span>📈 Nilai Dari Hari ke Hari</span>
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- 1.1. INFORMASI STATUS PERFORMA HARI INI & GRAFIK MINI TREN HARIAN -->
+            @php
+                $todayPerf = $todayPerformance ?? ['score' => 0, 'color' => 'Kuning', 'is_holiday' => false, 'breakdown' => ['attendance' => 0, 'agenda' => 0, 'task' => 0]];
+                $todayBreakdown = $todayPerf['breakdown'] ?? ['attendance' => 0, 'agenda' => 0, 'task' => 0];
+                $isHolidayToday = !empty($todayPerf['is_holiday']);
+                $agendaDoneToday = $todayAgenda && $todayAgenda->submitted_at && $todayAgenda->realization_submitted_at;
+                $agendaPlanOnlyToday = $todayAgenda && $todayAgenda->submitted_at && !$todayAgenda->realization_submitted_at;
+            @endphp
+            <div class="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 p-6 sm:p-8 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-800">
+                            Status &amp; Tren Performa Harian
+                        </span>
+                        <h3 class="text-lg font-black text-sipega-navy mt-1">
+                            Kondisi Hari Ini ({{ now('Asia/Makassar')->translatedFormat('l, d F Y') }})
+                        </h3>
+                    </div>
+                    <a href="{{ route('performance.daily') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-sipega-navy text-sipega-navy hover:text-white text-xs font-black rounded-xl transition">
+                        <span>Rekap &amp; Grafik Lengkap</span>
+                        <span>&rarr;</span>
+                    </a>
+                </div>
+
+                @if($isHolidayToday)
+                    <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex items-center gap-3">
+                        <span class="text-xl">🏝️</span>
+                        <span>Hari ini adalah hari libur / akhir pekan. Tidak ada pemotongan skor performa harian pada hari non-kerja.</span>
+                    </div>
+                @else
+                    <!-- 3 Kartu Status Aksi Hari Ini -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl border {{ $todayBreakdown['attendance'] >= 40 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/70 border-amber-200' }}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black uppercase text-gray-500">1. Presensi Hari Ini</span>
+                                <span class="text-xs font-black {{ $todayBreakdown['attendance'] >= 40 ? 'text-emerald-700' : 'text-amber-700' }}">{{ $todayBreakdown['attendance'] }}/40</span>
+                            </div>
+                            <p class="text-xs font-bold text-sipega-navy mt-1.5">
+                                @if($todayLog && $todayLog->check_in)
+                                    Masuk pukul {{ substr($todayLog->check_in, 0, 5) }} WITA
+                                @elseif($todayLog && $todayLog->status)
+                                    Status: {{ $todayLog->status }}
+                                @else
+                                    Belum ada catatan pelanggaran hari ini
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="p-4 rounded-2xl border {{ $agendaDoneToday ? 'bg-emerald-50/70 border-emerald-200' : ($agendaPlanOnlyToday ? 'bg-amber-50/70 border-amber-200' : 'bg-rose-50/70 border-rose-200') }}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black uppercase text-gray-500">2. Agenda Harian</span>
+                                <span class="text-xs font-black {{ $agendaDoneToday ? 'text-emerald-700' : ($agendaPlanOnlyToday ? 'text-amber-700' : 'text-rose-700') }}">{{ $todayBreakdown['agenda'] }}/30</span>
+                            </div>
+                            <p class="text-xs font-bold text-sipega-navy mt-1.5">
+                                @if($agendaDoneToday)
+                                    ✓ Rencana &amp; realisasi sudah dikirim
+                                @elseif($agendaPlanOnlyToday)
+                                    ⏳ Baru rencana — kirim realisasi sore ini
+                                @else
+                                    ⚠️ Belum mengisi agenda hari ini
+                                @endif
+                            </p>
+                            @if(!$agendaDoneToday)
+                                <a href="{{ route('agenda.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
+                                    Lengkapi Agenda Sekarang &rarr;
+                                </a>
+                            @endif
+                        </div>
+
+                        <div class="p-4 rounded-2xl border {{ $todayBreakdown['task'] >= 30 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200' }}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black uppercase text-gray-500">3. Penugasan / ST</span>
+                                <span class="text-xs font-black {{ $todayBreakdown['task'] >= 30 ? 'text-emerald-700' : 'text-rose-700' }}">{{ $todayBreakdown['task'] }}/30</span>
+                            </div>
+                            <p class="text-xs font-bold text-sipega-navy mt-1.5">
+                                {{ $todayBreakdown['task'] >= 30 ? '✓ Penugasan / laporan aman' : '⚠️ Ada laporan tugas yang belum dikirim' }}
+                            </p>
+                            @if($todayBreakdown['task'] < 30)
+                                <a href="{{ route('travel-reports.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
+                                    Kirim Laporan Perjadin &rarr;
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                <!-- Grafik Mini Tren Harian (Maks. 14 Hari Kerja Terakhir) -->
+                <div class="pt-4 border-t border-gray-100">
+                    <div class="flex items-center justify-between mb-3">
+                        <p class="text-[10px] font-black uppercase tracking-wider text-gray-400">
+                            Grafik Mini Tren Harian ({{ $dailyTimeline['period_label'] ?? now('Asia/Makassar')->translatedFormat('F Y') }})
+                        </p>
+                        <div class="flex items-center gap-2 text-[9px] font-bold text-gray-500">
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-600"></span>Biru</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Hijau</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Kuning</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Merah</span>
+                        </div>
+                    </div>
+
+                    @if(!empty($miniChartDays))
+                        <div class="flex items-end gap-2 h-28 bg-slate-50/70 rounded-2xl p-3 border border-gray-100 overflow-x-auto">
+                            @foreach($miniChartDays as $cd)
+                                @php
+                                    $mClr = match($cd['daily_color']) {
+                                        'Biru' => 'bg-blue-600',
+                                        'Hijau' => 'bg-emerald-500',
+                                        'Kuning' => 'bg-amber-400',
+                                        default => 'bg-rose-500',
+                                    };
+                                @endphp
+                                <div class="flex flex-col items-center min-w-[28px] flex-1 h-full justify-end" title="{{ $cd['date_label'] }}: {{ $cd['daily_score'] }} ({{ $cd['note'] }})">
+                                    <span class="text-[9px] font-black text-gray-600 mb-1">{{ number_format($cd['daily_score'], 0) }}</span>
+                                    <div class="w-full max-w-[22px] rounded-t-md {{ $mClr }}" style="height: {{ max(8, min(100, $cd['daily_score'])) }}%;"></div>
+                                    <span class="text-[9px] font-bold text-gray-400 mt-1">{{ \Carbon\Carbon::parse($cd['date'])->format('d') }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-xs text-gray-400 italic">Belum ada grafik hari kerja aktif yang tercatat pada bulan ini.</p>
+                    @endif
                 </div>
             </div>
 

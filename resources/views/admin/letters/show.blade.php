@@ -70,6 +70,11 @@
                                 <span class="px-3 py-1 bg-gray-100 text-gray-700 text-xs font-black rounded-xl border border-gray-200 uppercase">
                                     {{ strtoupper(str_replace('_', ' ', $letter->st_model)) }}
                                 </span>
+                                @if($letter->st_model === 'model_1')
+                                    <span class="px-3 py-1 text-xs font-black rounded-xl border uppercase {{ ($letter->users->first()?->pivot?->custom_role ?? 'Mengikuti') === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-800 border-blue-200' }}">
+                                        {{ $letter->users->first()?->pivot?->custom_role ?? 'Mengikuti' }}
+                                    </span>
+                                @endif
                             @endif
                         </div>
                     </div>
@@ -88,19 +93,24 @@
                 <!-- Detail Grid Informasi Utama -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6">
                     <div>
-                        <span class="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">📅 Rentang Waktu Pelaksanaan</span>
+                        <span class="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">📅 Waktu Pelaksanaan</span>
                         <p class="text-sm font-black text-sipega-navy">
-                            {{ \Carbon\Carbon::parse($letter->date_start)->translatedFormat('d F Y') }}
-                            @if($letter->date_end && $letter->date_end != $letter->date_start)
-                                s.d {{ \Carbon\Carbon::parse($letter->date_end)->translatedFormat('d F Y') }}
-                            @endif
+                            {{ $letter->formatted_execution_dates }}
                         </p>
+                        @if(!empty($letter->activity_date_text))
+                            <p class="text-xs font-bold text-gray-600 mt-1">
+                                Tanggal Kegiatan: {{ $letter->activity_date_text }}
+                            </p>
+                        @endif
                         @php
-                            $start = \Carbon\Carbon::parse($letter->date_start);
-                            $end = \Carbon\Carbon::parse($letter->date_end ?? $letter->date_start);
-                            $days = $start->diffInDays($end) + 1;
+                            $days = $letter->getExecutionDayCountForUser();
                         @endphp
-                        <span class="text-[11px] font-bold text-sipega-orange mt-0.5 inline-block">Durasi: {{ $days }} Hari Kerja</span>
+                        <span class="text-[11px] font-bold text-sipega-orange mt-0.5 inline-block">
+                            Durasi: {{ $days }} Hari
+                            @if($letter->execution_date_mode === 'custom')
+                                (Tanggal Terpisah)
+                            @endif
+                        </span>
                     </div>
 
                     <div>
@@ -189,10 +199,15 @@
                                 <th class="py-3.5 px-5 min-w-[180px]">NIP & Golongan</th>
                                 <th class="py-3.5 px-5 min-w-[180px]">Jabatan</th>
                                 <th class="py-3.5 px-5 min-w-[150px]">Gugus Mutu</th>
-                                @if($letter->st_model === 'model_4')
+                                @if($letter->st_model === 'model_1')
+                                    <th class="py-3.5 px-5 min-w-[120px]">Peran</th>
+                                @elseif($letter->st_model === 'model_4')
                                     <th class="py-3.5 px-5 min-w-[140px]">Kab / Kota</th>
                                     <th class="py-3.5 px-5 min-w-[110px]">Peran</th>
                                     <th class="py-3.5 px-5 min-w-[180px]">Tempat Spesifik</th>
+                                @endif
+                                @if($letter->st_model === 'model_4' || $letter->hasDifferentParticipantDates())
+                                    <th class="py-3.5 px-5 min-w-[170px]">Tanggal Pelaksanaan</th>
                                 @endif
                                 @if($letter->show_keterangan || $letter->st_model === 'model_5')
                                     <th class="py-3.5 px-5 min-w-[150px]">Keterangan</th>
@@ -248,7 +263,13 @@
                                             <span class="text-gray-400 italic text-[11px]">-</span>
                                         @endif
                                     </td>
-                                    @if($letter->st_model === 'model_4')
+                                    @if($letter->st_model === 'model_1')
+                                        <td class="py-4 px-5">
+                                            <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg border {{ ($u->pivot->custom_role ?? 'Mengikuti') === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-800 border-blue-200' }}">
+                                                {{ $u->pivot->custom_role ?: 'Mengikuti' }}
+                                            </span>
+                                        </td>
+                                    @elseif($letter->st_model === 'model_4')
                                         <td class="py-4 px-5">
                                             <span class="font-bold text-gray-800">{{ $u->pivot->city_destination ?: '-' }}</span>
                                         </td>
@@ -260,6 +281,13 @@
                                         <td class="py-4 px-5">
                                             <span class="text-gray-700 font-medium">
                                                 {!! nl2br(e($u->pivot->venue ?: '-')) !!}
+                                            </span>
+                                        </td>
+                                    @endif
+                                    @if($letter->st_model === 'model_4' || $letter->hasDifferentParticipantDates())
+                                        <td class="py-4 px-5">
+                                            <span class="text-xs font-bold text-sipega-navy">
+                                                {{ $letter->getFormattedParticipantDates($u->pivot) }}
                                             </span>
                                         </td>
                                     @endif
