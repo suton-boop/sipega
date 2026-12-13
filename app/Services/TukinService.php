@@ -22,8 +22,11 @@ class TukinService
         $startOfMonth = $now->copy()->startOfMonth();
         $endOfMonth = $now->copy()->endOfMonth();
         
-        // 1. Base Amount from Job Class
-        $baseTukin = $user->jobClass ? $user->jobClass->base_amount : 0;
+        // 1. Base Amount & Grade selaras dengan Data Pegawai
+        $effectiveGrade = $user->effective_grade;
+        $baseTukin = $user->base_tukin > 0
+            ? (float) $user->base_tukin
+            : ($user->jobClass ? (float) $user->jobClass->base_amount : TukinCalculatorService::getBaseTukinByGrade($effectiveGrade ?? 0));
 
         // 2. Preparation
         $period = CarbonPeriod::create($startOfMonth, $endOfMonth);
@@ -145,7 +148,7 @@ class TukinService
 
         return [
             'month' => $now->translatedFormat('F Y'),
-            'job_class' => $user->jobClass ? $user->jobClass->class_name : 'No Class',
+            'job_class' => $effectiveGrade ?? 'N/A',
             'base_tukin' => $baseTukin,
             'attendance_penalty_percent' => $totalPenaltyPercent,
             'performance_predicate' => $predicate,

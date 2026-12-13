@@ -32,7 +32,9 @@
         // Nilai dasar dan komponen perhitungan (prioritaskan data resmi tersimpan di database jika ada)
         $isOfficial = !empty($calcItem);
         $baseAmount = $isOfficial ? $calcItem->base_amount : ($tukin['base_tukin'] ?? 0);
-        $grade = $isOfficial ? ($calcItem->grade ?: ($user->jobClass?->class_name ?? '-')) : ($tukin['job_class'] ?? ($user->jobClass?->class_name ?? '-'));
+        $fallbackGrade = $user->effective_grade ?? '-';
+        $tukinJobClass = (!empty($tukin['job_class']) && !in_array($tukin['job_class'], ['No Class', 'N/A'], true)) ? $tukin['job_class'] : null;
+        $grade = $isOfficial ? ($calcItem->grade ?: $fallbackGrade) : ($tukinJobClass ?? $fallbackGrade);
         
         $attendancePenaltyPercent = $isOfficial ? $calcItem->attendance_penalty_percent : ($tukin['attendance_penalty_percent'] ?? 0);
         $attendanceDeduction = $isOfficial ? $calcItem->attendance_deduction : ($tukin['attendance_penalty_amount'] ?? 0);

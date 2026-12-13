@@ -70,9 +70,12 @@ class UserImport implements ToModel, WithHeadingRow
             $grade = $cleanGrade;
             $baseTukin = \App\Services\TukinCalculatorService::OFFICIAL_RATES[$cleanGrade] 
                 ?? ($user ? $user->base_tukin : null);
+            $jobClassId = \App\Models\JobClass::where('class_name', $cleanGrade)->value('id')
+                ?? ($user ? $user->job_class_id : null);
         } else {
             $grade = $user ? $user->grade : null;
             $baseTukin = $user ? $user->base_tukin : null;
+            $jobClassId = $user ? $user->job_class_id : null;
         }
 
         // 7. Password: JANGAN PERNAH reset password user lama jika kolom password kosong di file!
@@ -96,6 +99,7 @@ class UserImport implements ToModel, WithHeadingRow
                 'gugus_mutu'  => $gugusMutu,
                 'golongan'    => $golongan,
                 'grade'       => $grade,
+                'job_class_id' => $jobClassId,
                 'base_tukin'  => $baseTukin,
                 'is_active'   => true,
             ]);
@@ -120,6 +124,7 @@ class UserImport implements ToModel, WithHeadingRow
             'gugus_mutu'  => $gugusMutu,
             'golongan'    => $golongan,
             'grade'       => $grade,
+            'job_class_id' => $jobClassId,
             'base_tukin'  => $baseTukin,
             'is_active'   => true,
         ]);

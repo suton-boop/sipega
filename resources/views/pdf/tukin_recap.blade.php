@@ -78,7 +78,7 @@
                     <td class="text-left font-bold">{{ $user->name }}</td>
                     <td>{{ $user->nip ?? '-' }}</td>
                     <td>{{ $user->golongan ?? '-' }}</td>
-                    <td>{{ $user->jobClass->class_name ?? '-' }}</td>
+                    <td>{{ $user->effective_grade ?? '-' }}</td>
                     
                     <!-- Attendance Stats -->
                     <td>{{ $tukinData['summary']['total_cuti'] ?? 0 }}</td>

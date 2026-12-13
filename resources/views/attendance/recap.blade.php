@@ -106,7 +106,7 @@
                     </div>
                     <div>
                         <p class="text-sm text-gray-500">Kelas Jabatan</p>
-                        <p class="text-lg font-bold text-gray-900">KJ {{ $user->jobClass->class_name ?? 'N/A' }}</p>
+                        <p class="text-lg font-bold text-gray-900">{{ $user->effective_grade ? 'Grade ' . $user->effective_grade : 'N/A' }}</p>
                     </div>
                     <div>
                         <p class="text-sm text-gray-500">Unit Kerja</p>

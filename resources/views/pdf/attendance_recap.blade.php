@@ -210,7 +210,7 @@
                 <td class="meta-label">NIP</td>
                 <td>: {{ $user->nip ?? '-' }}</td>
                 <td class="meta-label">Jabatan / Golongan</td>
-                <td>: {{ $user->position ?? '-' }} (KJ {{ $user->jobClass->class_name ?? '-' }})</td>
+                <td>: {{ $user->position ?? '-' }} (Grade {{ $user->effective_grade ?? '-' }})</td>
             </tr>
             <tr>
                 <td class="meta-label">Status Kepegawaian</td>

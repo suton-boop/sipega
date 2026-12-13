@@ -128,8 +128,10 @@ class UserController extends Controller
             if ($rate) {
                 $user->base_tukin = $rate;
             }
+            $user->syncJobClassFromGrade();
         } else {
             $user->grade = null;
+            $user->job_class_id = null;
         }
 
         // Link folder Drive — simpan langsung tanpa strict URL validation

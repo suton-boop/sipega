@@ -55,7 +55,7 @@
                 @endphp
                 <tr>
                     <td>{{ $index + 1 }}</td>
-                    <td>{{ $user->jobClass->class_name ?? 'N/A' }}</td>
+                    <td>{{ $user->effective_grade ?? 'N/A' }}</td>
                     <td class="text-left font-bold">{{ $user->name }}</td>
                     <td class="text-left">{{ $user->position ?? '-' }}</td>
                     <td>{{ $user->golongan ?? '-' }}</td>

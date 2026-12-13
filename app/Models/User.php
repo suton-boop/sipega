@@ -167,6 +167,36 @@ class User extends Authenticatable
         return $this->belongsTo(JobClass::class);
     }
 
+    /**
+     * Kelas Jabatan / Grade efektif yang selaras dengan Data Pegawai.
+     */
+    public function getEffectiveGradeAttribute(): ?string
+    {
+        $grade = trim((string) ($this->grade ?? ''));
+        if ($grade !== '') {
+            return $grade;
+        }
+
+        $className = trim((string) ($this->jobClass?->class_name ?? ''));
+        return $className !== '' ? $className : null;
+    }
+
+    /**
+     * Sinkronkan relasi job_class_id dengan nilai grade pada Data Pegawai jika cocok.
+     */
+    public function syncJobClassFromGrade(): void
+    {
+        $grade = trim((string) ($this->grade ?? ''));
+        if ($grade === '') {
+            return;
+        }
+
+        $jobClassId = JobClass::where('class_name', $grade)->value('id');
+        if ($jobClassId) {
+            $this->job_class_id = $jobClassId;
+        }
+    }
+
     public function calculateMonthlyTukin($monthYear = null)
     {
         return (new \App\Services\TukinService())->calculateForUser($this, $monthYear);

@@ -75,7 +75,9 @@
         $details = $tukin['details'] ?? $tukin['data']['details'] ?? [];
         
         $baseAmount = $calcItem ? $calcItem->base_amount : ($tukin['base_tukin'] ?? 0);
-        $grade = $calcItem ? ($calcItem->grade ?: ($tukin['job_class'] ?? '-')) : ($tukin['job_class'] ?? '-');
+        $fallbackGrade = $user->effective_grade ?? '-';
+        $tukinJobClass = (!empty($tukin['job_class']) && !in_array($tukin['job_class'], ['No Class', 'N/A'], true)) ? $tukin['job_class'] : null;
+        $grade = $calcItem ? ($calcItem->grade ?: ($tukinJobClass ?? $fallbackGrade)) : ($tukinJobClass ?? $fallbackGrade);
         $attendancePenaltyPercent = $calcItem ? $calcItem->attendance_penalty_percent : ($tukin['attendance_penalty_percent'] ?? 0);
         $attendanceDeduction = $calcItem ? $calcItem->attendance_deduction : ($tukin['attendance_penalty_amount'] ?? 0);
         $performancePenaltyPercent = $calcItem ? $calcItem->performance_penalty_percent : ($tukin['performance_penalty_percent'] ?? 0);

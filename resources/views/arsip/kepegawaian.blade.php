@@ -111,7 +111,7 @@
                                     </td>
                                     <td class="px-5 py-3 text-gray-700 font-semibold">{{ $emp->position ?: '-' }}</td>
                                     <td class="px-5 py-3 text-gray-700">{{ $emp->golongan ?: '-' }}</td>
-                                    <td class="px-5 py-3 font-black text-emerald-700">Grade {{ $emp->jobClass?->class_name ?: ($emp->grade ?: '-') }}</td>
+                                    <td class="px-5 py-3 font-black text-emerald-700">Grade {{ $emp->effective_grade ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
