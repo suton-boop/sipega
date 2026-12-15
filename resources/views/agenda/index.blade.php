@@ -492,10 +492,40 @@
                                         type="file"
                                         name="document_files[]"
                                         accept=".pdf,.doc,.docx,.xls,.xlsx"
-                                        class="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-blue-900 file:text-white hover:file:bg-blue-800 cursor-pointer"
+                                        class="doc-file-input block w-full text-xs text-slate-700 font-semibold file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-sipega-navy file:text-white hover:file:bg-slate-800 cursor-pointer"
                                     >
                                 </div>
                             </div>
+                            <style>
+                                input.doc-file-input::file-selector-button {
+                                    background-color: #003366;
+                                    color: #ffffff;
+                                    border: 0;
+                                    border-radius: 0.75rem;
+                                    padding: 0.5rem 1rem;
+                                    margin-right: 0.75rem;
+                                    font-size: 0.75rem;
+                                    font-weight: 800;
+                                    cursor: pointer;
+                                }
+                                input.doc-file-input::file-selector-button:hover {
+                                    background-color: #1e293b;
+                                }
+                                input.doc-file-input-dark::file-selector-button {
+                                    background-color: #f97316;
+                                    color: #ffffff;
+                                    border: 0;
+                                    border-radius: 0.5rem;
+                                    padding: 0.375rem 0.75rem;
+                                    margin-right: 0.5rem;
+                                    font-size: 0.65rem;
+                                    font-weight: 800;
+                                    cursor: pointer;
+                                }
+                                input.doc-file-input-dark::file-selector-button:hover {
+                                    background-color: #ea580c;
+                                }
+                            </style>
 
                             <label class="inline-flex items-start gap-2 pt-1 cursor-pointer select-none">
                                 <input type="checkbox" name="merge_pdf_attachments" value="1" class="mt-0.5 rounded border-gray-300 text-sipega-navy focus:ring-sipega-orange">
@@ -823,7 +853,7 @@
                                     <input type="text" name="items[{{ $item->id }}][notes]" value="{{ $item->realization_notes }}" class="w-full bg-white/10 border-0 rounded-xl text-xs text-white placeholder-white/30 p-2.5 font-medium" placeholder="Catatan capaian realisasi / kendala kegiatan...">
                                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/10">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <input type="file" name="items[{{ $item->id }}][document_files][]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" class="text-[11px] text-white/70 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-black file:bg-white/15 file:text-white hover:file:bg-white/25 cursor-pointer">
+                                            <input type="file" name="items[{{ $item->id }}][document_files][]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" class="doc-file-input-dark text-[11px] text-white/80 font-semibold file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-black file:bg-sipega-orange file:text-white hover:file:bg-orange-600 cursor-pointer">
                                             <span class="text-[10px] text-white/40">PDF/DOC/XLS maks 5 MB (maks 3/item)</span>
                                         </div>
                                         <label class="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/80 cursor-pointer">
@@ -1465,7 +1495,7 @@
                     type="file" 
                     name="document_files[]" 
                     accept=".pdf,.doc,.docx,.xls,.xlsx" 
-                    class="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-blue-900 file:text-white hover:file:bg-blue-800 cursor-pointer"
+                    class="doc-file-input block w-full text-xs text-slate-700 font-semibold file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-sipega-navy file:text-white hover:file:bg-slate-800 cursor-pointer"
                 >
                 <button type="button" onclick="this.parentElement.remove()" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition border border-rose-200 shrink-0 cursor-pointer" title="Hapus slot dokumen ini">
                     ✕
