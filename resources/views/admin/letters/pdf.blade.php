@@ -5,7 +5,9 @@
     <title>Surat Tugas - {{ $letter->number }}</title>
     @php
         // Konversi Gambar ke Base64 Data URI agar 100% tampil di DomPDF tanpa masalah path Windows/Linux
-        $kopPath = public_path('images/kop-surat-bpmp-kaltim-2026.png');
+        $kopPath = file_exists(public_path('images/kop-surat-bpmp-kaltim-2026.png'))
+            ? public_path('images/kop-surat-bpmp-kaltim-2026.png')
+            : public_path('images/kop-bpmp-prov-kaltim.png');
         $kopBase64 = file_exists($kopPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($kopPath)) : '';
 
         $footerPath = public_path('images/footer-bpmp-ziwbk.png');
@@ -211,8 +213,24 @@
             font-family: 'Bookman', 'Bookman Old Style', 'URW Bookman', serif;
         }
         .stamp-area {
-            height: 55pt; /* Tepat 4 spasi untuk stempel dan tanda tangan fisik persis seperti di gambar */
+            height: 55pt; /* Ruang tanda tangan sesuai referensi */
             position: relative;
+        }
+        .stamp-overlay {
+            position: absolute;
+            left: -96pt;
+            top: -32pt;
+            width: 4cm;
+            height: auto;
+            z-index: 1;
+        }
+        .ttd-overlay {
+            position: absolute;
+            left: -20pt;
+            top: -12pt;
+            width: 120pt;
+            height: auto;
+            z-index: 2;
         }
 
         .page-break {
@@ -259,7 +277,7 @@
 
     <div class="judul-surat">
         <h2>SURAT TUGAS</h2>
-        <p>Nomor : {{ $letter->number }}</p>
+        <p>Nomor : {{ $letter->number ?: 'DRAFT / MENUNGGU NOMOR' }}</p>
     </div>
 
     <div class="paragraf">
@@ -282,18 +300,7 @@
         </div>
 
         <!-- TANDA TANGAN HALAMAN 1 -->
-        <table class="ttd-table">
-            <tr>
-                <td style="width: 58%;"></td>
-                <td style="width: 42%;">
-                    <p>{{ $tglSurat }}</p>
-                    <p>Kepala,</p>
-                    <div class="stamp-area"></div>
-                    <p>{{ $letter->signatory_name ?? 'Dr. Jarwoko, M. Pd' }}</p>
-                    <p>NIP. {{ $letter->signatory_nip ?? '197003191997031001' }}</p>
-                </td>
-            </tr>
-        </table>
+        @include('admin.letters.partials.pdf-signature-block', ['isLampiran' => false])
     </div>
 
     <!-- PAGE BREAK MENUJU LAMPIRAN -->
@@ -351,17 +358,7 @@
     </table>
 
     <!-- TTD DI AKHIR LAMPIRAN -->
-    <table class="ttd-table">
-        <tr>
-            <td style="width: 58%;"></td>
-            <td style="width: 42%;">
-                <p>KEPALA BPMP<br>PROVINSI KALIMANTAN TIMUR</p>
-                <div class="stamp-area"></div>
-                <p style="font-weight: bold; text-decoration: underline;">{{ strtoupper($letter->signatory_name ?? 'JARWOKO') }}</p>
-                <p>NIP. {{ $letter->signatory_nip ?? '197003191997031001' }}</p>
-            </td>
-        </tr>
-    </table>
+    @include('admin.letters.partials.pdf-signature-block', ['isLampiran' => true])
 
     <!-- NOTIS GRATIFIKASI HANYA DI HALAMAN TERAKHIR LAMPIRAN -->
     <div class="last-page-notice">
@@ -384,7 +381,7 @@
 
     <div class="judul-surat">
         <h2>SURAT TUGAS</h2>
-        <p>Nomor : {{ $letter->number }}</p>
+        <p>Nomor : {{ $letter->number ?: 'DRAFT / MENUNGGU NOMOR' }}</p>
     </div>
 
     <!-- PARAGRAF DASAR -->
@@ -509,19 +506,8 @@
             @endif
         </div>
 
-        <!-- TANDA TANGAN (PERSIS GAMBAR CONTOH RESMI: TANPA UNDERLINE, FONT REGULAR) -->
-        <table class="ttd-table">
-            <tr>
-                <td style="width: 58%;"></td>
-                <td style="width: 42%;">
-                    <p>{{ $tglSurat }}</p>
-                    <p>Kepala,</p>
-                    <div class="stamp-area"></div>
-                    <p>{{ $letter->signatory_name ?? 'Dr. Jarwoko, M. Pd' }}</p>
-                    <p>NIP. {{ $letter->signatory_nip ?? '197003191997031001' }}</p>
-                </td>
-            </tr>
-        </table>
+        <!-- TANDA TANGAN (PERSIS GAMBAR CONTOH RESMI + QR DI SISI KIRI) -->
+        @include('admin.letters.partials.pdf-signature-block', ['isLampiran' => false])
     </div>
 
     <!-- NOTIS GRATIFIKASI HANYA DI HALAMAN TERAKHIR -->

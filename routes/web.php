@@ -32,6 +32,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Verifikasi Publik Keaslian Surat Tugas via Scan QR Code
+Route::get('/verifikasi-st/{token}', [LetterController::class, 'verifyPublic'])->name('letters.verify_public');
+
 // ROUTE DEDIKASI UNTUK BERSIHKAN CACHE TAMPILAN & KONFIGURASI DARI BROWSER
 Route::get('/clear-cache', function () {
     try {

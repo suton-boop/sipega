@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Letter;
 use App\Models\User;
+use App\Support\LetterPdfAssets;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -80,12 +81,13 @@ class LetterController extends Controller
             ];
         }
 
-        return view('admin.letters.index', compact('letters', 'stats'));
+        $suggestedNextNumber = Letter::generateNextNumber();
+        return view('admin.letters.index', compact('letters', 'stats', 'suggestedNextNumber'));
     }
 
     public function show($id)
     {
-        $letter = Letter::with(['users', 'creator'])->findOrFail($id);
+        $letter = Letter::with(['users', 'creator', 'approver'])->findOrFail($id);
 
         // Jika role Pegawai, pastikan dia ditugaskan di surat ini atau suratnya berstatus Approved
         if (auth()->user()->role === 'Pegawai') {
@@ -95,7 +97,8 @@ class LetterController extends Controller
             }
         }
 
-        return view('admin.letters.show', compact('letter'));
+        $suggestedNextNumber = Letter::generateNextNumber();
+        return view('admin.letters.show', compact('letter', 'suggestedNextNumber'));
     }
 
     public function create()
@@ -103,7 +106,7 @@ class LetterController extends Controller
         $users = User::orderBy('name')->get();
         
         // Template nomor otomatis
-        $nextNumber = sprintf('%04d/C6.24/DM.00.02/%s', Letter::count() + 1, date('Y'));
+        $nextNumber = Letter::generateNextNumber();
 
         $defaultSignatory = [
             'name' => 'Dr. Jarwoko, M. Pd',
@@ -169,12 +172,14 @@ class LetterController extends Controller
 
         // Tentukan status awal berdasarkan tombol yang diklik
         $status = ($request->action_type === 'approve') ? 'Approved' : 'Draft';
+        $inputNumber = $request->filled('number') ? trim((string) $request->number) : null;
+        $finalNumber = $inputNumber ?: ($status === 'Approved' ? Letter::generateNextNumber() : null);
 
         $letter = Letter::create([
             'type' => 'ST',
             'st_model' => $request->st_model,
             'category' => $request->category,
-            'number' => $request->number ?? sprintf('%04d/C6.24/DM.00.02/%s', Letter::count() + 1, date('Y')),
+            'number' => $finalNumber,
             'sk_number' => $request->sk_number,
             'sk_date' => $request->sk_date,
             'title' => $request->title,
@@ -202,6 +207,9 @@ class LetterController extends Controller
             'justification' => $request->justification,
             'created_by' => auth()->id() ?? 1,
             'status' => $status,
+            'verification_token' => $status === 'Approved' ? bin2hex(random_bytes(16)) : null,
+            'approved_by' => $status === 'Approved' ? auth()->id() : null,
+            'approved_at' => $status === 'Approved' ? now() : null,
         ]);
 
         // Format data pivot peserta
@@ -394,8 +402,17 @@ class LetterController extends Controller
         return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil diperbarui.');
     }
 
-    public function approve($id)
+    public function approve(Request $request, $id)
     {
+        if (!in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
+            return abort(403, 'Akses Ditolak.');
+        }
+
+        $request->validate([
+            'number_mode' => 'nullable|in:auto,manual',
+            'number' => 'nullable|string|max:120',
+        ]);
+
         $letter = Letter::with('users')->findOrFail($id);
 
         // Verifikasi ketat tidak ada bentrok sebelum di-approve
@@ -427,8 +444,29 @@ class LetterController extends Controller
             return back()->with('error', 'Gagal menyetujui Surat Tugas! Terdapat bentrok jadwal pegawai yang sedang berdinas: ' . implode('; ', $conflictList));
         }
 
-        $letter->update(['status' => 'Approved']);
-        return back()->with('success', 'Surat Tugas berhasil Disetujui (Approved). Penugasan otomatis tercatat pada Rekap Tugas!');
+        $numberMode = $request->input('number_mode');
+        $manualNumber = trim((string) $request->input('number', ''));
+
+        if ($numberMode === 'manual') {
+            if ($manualNumber === '') {
+                return back()->with('error', 'Nomor Surat wajib diisi jika memilih mode Input Manual.');
+            }
+            $finalNumber = $manualNumber;
+        } elseif ($numberMode === 'auto') {
+            $finalNumber = $letter->number ?: Letter::generateNextNumber();
+        } else {
+            $finalNumber = $manualNumber !== '' ? $manualNumber : ($letter->number ?: Letter::generateNextNumber());
+        }
+
+        $letter->update([
+            'status' => 'Approved',
+            'number' => $finalNumber,
+            'verification_token' => $letter->verification_token ?: bin2hex(random_bytes(16)),
+            'approved_by' => auth()->id(),
+            'approved_at' => now(),
+        ]);
+
+        return back()->with('success', "Surat Tugas ({$finalNumber}) berhasil Disetujui! Tanda tangan Kepala, stempel, dan QR Code verifikasi telah diaktifkan.");
     }
 
     public function unapprove($id)
@@ -439,7 +477,11 @@ class LetterController extends Controller
 
         $letter = Letter::with('users')->findOrFail($id);
         
-        $letter->update(['status' => 'Draft']);
+        $letter->update([
+            'status' => 'Draft',
+            'approved_by' => null,
+            'approved_at' => null,
+        ]);
 
         return back()->with('success', 'Persetujuan Surat Tugas ' . ($letter->number ?: '') . ' berhasil DIBATALKAN. Status kembali menjadi DRAFT dan perhitungan Rekap Dinas Luar otomatis disinkronkan.');
     }
@@ -614,9 +656,22 @@ class LetterController extends Controller
 
     public function downloadPdfSt($id)
     {
-        $letter = Letter::with(['users', 'creator'])->findOrFail($id);
-        
-        $pdf = Pdf::loadView('admin.letters.pdf', compact('letter'));
+        $letter = Letter::with(['users', 'creator', 'approver'])->findOrFail($id);
+
+        $ttdBase64 = '';
+        $stempelBase64 = '';
+        $qrBase64 = '';
+
+        if ($letter->status === 'Approved') {
+            $token = $letter->ensureVerificationToken();
+            if ($token) {
+                $qrBase64 = LetterPdfAssets::makeQrDataUri(route('letters.verify_public', $token), 92);
+            }
+            $ttdBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/ttd kepala.png'), 215);
+            $stempelBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/stempel lembaga.jpg'), 200, true);
+        }
+
+        $pdf = Pdf::loadView('admin.letters.pdf', compact('letter', 'ttdBase64', 'stempelBase64', 'qrBase64'));
         $pdf->setPaper('a4', 'portrait');
         $pdf->setOptions([
             'isRemoteEnabled' => true,
@@ -627,6 +682,17 @@ class LetterController extends Controller
 
         $fileName = 'Surat_Tugas_' . str_replace(['/', '\\', ' '], '_', $letter->number ?? $letter->id) . '.pdf';
         return $pdf->stream($fileName);
+    }
+
+    public function verifyPublic(string $token)
+    {
+        $letter = Letter::with(['users', 'approver'])
+            ->where('verification_token', $token)
+            ->first();
+
+        $isValid = $letter !== null && $letter->status === 'Approved';
+
+        return view('letters.verify', compact('letter', 'isValid'));
     }
 
     public function downloadPdfSk($id)

@@ -244,12 +244,13 @@
                                                     </button>
                                                 </form>
                                             @else
-                                                <form action="{{ route('letters.approve', $letter->id) }}" method="POST" class="inline" onsubmit="return confirm('Setujui surat tugas ini? Setelah disetujui, otomatis terhitung penugasan pada Rekap Dinas Luar dan ditandai pada Kalender!')">
-                                                    @csrf
-                                                    <button type="submit" class="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-xl transition border border-emerald-200 shadow-sm" title="Setujui (Approve)">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                                    </button>
-                                                </form>
+                                                <button type="button"
+                                                        x-data=""
+                                                        @click="$dispatch('open-approve-st-modal', { url: '{{ route('letters.approve', $letter->id) }}', title: @js($letter->title), number: @js($letter->number ?? '') })"
+                                                        class="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-xl transition border border-emerald-200 shadow-sm cursor-pointer"
+                                                        title="Setujui (Approve) &amp; Atur Nomor Surat">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                                </button>
                                             @endif
 
                                             <!-- EDIT -->
@@ -295,4 +296,6 @@
 
         </div>
     </div>
+
+    @include('admin.letters.partials.approve-modal')
 </x-app-layout>

@@ -31,6 +31,22 @@
                 @endif
 
                 @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag']))
+                    @if($letter->status !== 'Approved')
+                        <button type="button"
+                                x-data=""
+                                @click="$dispatch('open-approve-st-modal', { url: '{{ route('letters.approve', $letter->id) }}', title: @js($letter->title), number: @js($letter->number ?? '') })"
+                                class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2 cursor-pointer">
+                            <span>✅</span> Setujui (Approve)
+                        </button>
+                    @else
+                        <form action="{{ route('letters.unapprove', $letter->id) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan persetujuan Surat Tugas ini dan kembalikan ke Draft?')">
+                            @csrf
+                            <button type="submit" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2 cursor-pointer">
+                                <span>🔄</span> Batalkan Approve
+                            </button>
+                        </form>
+                    @endif
+
                     <a href="{{ route('letters.edit', $letter->id) }}" class="px-5 py-2.5 bg-sipega-navy hover:bg-black text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
                         <span>✏️</span> Edit Surat
                     </a>
@@ -334,10 +350,20 @@
                                 Sesuai Tanggal Mulai ({{ \Carbon\Carbon::parse($letter->date_start)->translatedFormat('d F Y') }})
                             @endif
                         </p>
+                        @if($letter->status === 'Approved' && !empty($letter->verification_token))
+                            <div class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900">
+                                <span class="font-black block">✅ TTD, Stempel &amp; QR Verifikasi Aktif</span>
+                                <a href="{{ route('letters.verify_public', $letter->verification_token) }}" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline mt-0.5 inline-block">
+                                    Buka Halaman Verifikasi Publik &rarr;
+                                </a>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
 
         </div>
     </div>
+
+    @include('admin.letters.partials.approve-modal')
 </x-app-layout>

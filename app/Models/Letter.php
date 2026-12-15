@@ -39,6 +39,9 @@ class Letter extends Model
         'justification',
         'created_by',
         'status',
+        'verification_token',
+        'approved_by',
+        'approved_at',
     ];
 
     protected $casts = [
@@ -50,11 +53,57 @@ class Letter extends Model
         'date_end' => 'date',
         'execution_dates_list' => 'array',
         'signed_at' => 'date',
+        'approved_at' => 'datetime',
     ];
 
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Hasilkan nomor urut resmi Surat Tugas berikutnya untuk tahun berjalan.
+     */
+    public static function generateNextNumber(?int $year = null): string
+    {
+        $year = $year ?: (int) date('Y');
+        $suffix = "/C6.24/DM.00.02/{$year}";
+
+        $numbers = self::whereNotNull('number')
+            ->where('number', 'like', '%' . $suffix)
+            ->pluck('number');
+
+        $maxSeq = 0;
+        foreach ($numbers as $num) {
+            if (preg_match('/^(\d+)\//', trim((string) $num), $m)) {
+                $maxSeq = max($maxSeq, (int) $m[1]);
+            }
+        }
+
+        $nextSeq = max($maxSeq + 1, self::whereYear('created_at', $year)->count() + 1);
+        return sprintf('%04d%s', $nextSeq, $suffix);
+    }
+
+    /**
+     * Pastikan Surat Tugas berstatus Approved memiliki token verifikasi QR unik.
+     */
+    public function ensureVerificationToken(): ?string
+    {
+        if ($this->status !== 'Approved') {
+            return null;
+        }
+
+        if (empty($this->verification_token)) {
+            $this->verification_token = bin2hex(random_bytes(16));
+            $this->saveQuietly();
+        }
+
+        return $this->verification_token;
     }
 
     public function users()

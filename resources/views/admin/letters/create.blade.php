@@ -151,10 +151,10 @@
                         <!-- Nomor Surat Tugas -->
                         <div>
                             <label class="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
-                                Nomor Surat Tugas <span class="text-red-500">*</span>
+                                Nomor Surat Tugas <span class="text-gray-400 font-normal">(Opsional bila Draft)</span>
                             </label>
-                            <input type="text" name="number" value="{{ old('number', $nextNumber) }}" required class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
-                            <span class="text-[10px] text-gray-400 mt-1 block">Format baku: 0701/C6.24/DM.00.02/2026 atau KP.10.00</span>
+                            <input type="text" name="number" value="{{ old('number', $nextNumber) }}" placeholder="Kosongkan jika nomor diisi Kasubag saat Approve" class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange px-4 py-3">
+                            <span class="text-[10px] text-gray-400 mt-1 block">Format baku: 0701/C6.24/DM.00.02/2026 (dapat diisi otomatis/manual oleh Kasubag saat menyetujui)</span>
                         </div>
 
                         <!-- Judul/Perihal Tugas -->
