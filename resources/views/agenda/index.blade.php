@@ -567,18 +567,6 @@
 
                     <!-- 1-Click Multi Copy Actions -->
                     <div class="flex items-center gap-2 flex-wrap">
-                        <form action="{{ route('agenda.sync_drive_all') }}" method="POST" class="inline">
-                            @csrf
-                            <input type="hidden" name="date" value="{{ $selectedDate }}">
-                            <button 
-                                type="submit" 
-                                class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-4 py-2.5 rounded-2xl shadow-sm transition flex items-center gap-1.5"
-                                title="Unggah seluruh kegiatan tanggal ini langsung ke Google Drive"
-                            >
-                                <span>☁️</span> Sinkronkan Semua ke Drive
-                            </button>
-                        </form>
-
                         <button 
                             type="button" 
                             onclick="copyAllTabular()" 
