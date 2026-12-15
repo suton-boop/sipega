@@ -191,19 +191,20 @@
                                     </p>
                                 </td>
                                 <td class="py-4 px-6 text-center">
+                                    @php $allPeople = $letter->combined_participants; @endphp
                                     <div class="flex items-center justify-center -space-x-2">
-                                        @foreach($letter->users->take(4) as $u)
-                                        <div class="w-8 h-8 rounded-full bg-sipega-navy text-white flex items-center justify-center font-black text-[10px] border-2 border-white shadow-sm" title="{{ $u->name }} ({{ $u->position }})">
-                                            {{ substr($u->name, 0, 2) }}
+                                        @foreach($allPeople->take(4) as $p)
+                                        <div class="w-8 h-8 rounded-full {{ $p->is_external ? 'bg-indigo-600' : 'bg-sipega-navy' }} text-white flex items-center justify-center font-black text-[10px] border-2 border-white shadow-sm" title="{{ $p->name }} ({{ $p->is_external ? ($p->institution ?: 'Eksternal') : $p->position }})">
+                                            {{ substr($p->name, 0, 2) }}
                                         </div>
                                         @endforeach
-                                        @if($letter->users->count() > 4)
+                                        @if($allPeople->count() > 4)
                                         <div class="w-8 h-8 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center font-black text-[10px] border-2 border-white shadow-sm">
-                                            +{{ $letter->users->count() - 4 }}
+                                            +{{ $allPeople->count() - 4 }}
                                         </div>
                                         @endif
                                     </div>
-                                    <span class="text-[10px] font-bold text-gray-400 mt-1 block">{{ $letter->users->count() }} Pegawai</span>
+                                    <span class="text-[10px] font-bold text-gray-400 mt-1 block">{{ $allPeople->count() }} Personil</span>
                                 </td>
                                 <td class="py-4 px-6 text-center">
                                     @if($letter->status === 'Approved')

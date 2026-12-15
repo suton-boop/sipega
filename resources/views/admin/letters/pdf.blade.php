@@ -335,23 +335,28 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($letter->users as $idx => $u)
+            @foreach($letter->combined_participants as $idx => $p)
             <tr>
                 <td style="text-align: center;">{{ $idx + 1 }}.</td>
-                <td><b>{{ $u->pivot->city_destination ?? '-' }}</b></td>
+                <td><b>{{ $p->city_destination ?? '-' }}</b></td>
                 <td>
-                    <b>{{ $u->name }}</b><br>
-                    <span style="font-size: 8pt; color: #333;">({{ $u->pivot->custom_role ?? 'Narasumber' }})</span><br>
-                    <span style="font-size: 8pt; color: #444;">NIP. {{ $u->pivot->user_nip ?? $u->nip ?? '-' }}</span>
+                    <b>{{ $p->name }}</b><br>
+                    <span style="font-size: 8pt; color: #333;">({{ $p->custom_role ?? 'Narasumber' }})</span>
+                    @if($p->is_external && !empty($p->institution))
+                        <br><span style="font-size: 8pt; color: #333;">{{ $p->institution }}</span>
+                    @endif
+                    @if(!$p->is_external || (!empty($p->nip) && $p->nip !== '-'))
+                        <br><span style="font-size: 8pt; color: #444;">NIP. {{ $p->nip ?? '-' }}</span>
+                    @endif
                 </td>
                 <td>
-                    {!! nl2br(e($u->pivot->venue ?? $cleanLocation)) !!}
+                    {!! nl2br(e($p->venue ?? $cleanLocation)) !!}
                     @if(!empty($letter->address))
                         <div style="font-size: 8pt; color: #444; margin-top: 2px;">{{ $letter->address }}</div>
                     @endif
                 </td>
-                <td>{{ $letter->getFormattedParticipantDates($u->pivot) }}</td>
-                <td>{{ $u->pivot->person_in_charge ?? ($letter->signatory_name ?? 'Dr. Jarwoko, M.Pd.') }}</td>
+                <td>{{ $p->formatted_dates }}</td>
+                <td>{{ $p->person_in_charge ?? ($letter->signatory_name ?? 'Dr. Jarwoko, M.Pd.') }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -423,25 +428,32 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($letter->users as $idx => $user)
+            @foreach($letter->combined_participants as $idx => $p)
             <tr>
                 <td style="text-align: center;">{{ $idx + 1 }}.</td>
                 <td>
-                    <b>{{ $user->name }}</b><br>
-                    NIP. {{ $user->pivot->user_nip ?? $user->nip ?? '-' }}<br>
-                    {{ \App\Models\User::formatPangkatGolongan($user->pivot->user_golongan) ?? ($user->pangkat_golongan ?? ($user->golongan ?? 'Pembina Tingkat I, IV/b')) }}
+                    <b>{{ $p->name }}</b>
+                    @if(!$p->is_external || (!empty($p->nip) && $p->nip !== '-'))
+                        <br>NIP. {{ $p->nip ?? '-' }}
+                    @endif
+                    @if(!$p->is_external || !empty($p->golongan))
+                        <br>{{ $p->golongan ?? 'Pembina Tingkat I, IV/b' }}
+                    @endif
                 </td>
                 <td>
-                    {{ $user->pivot->user_position ?? $user->position ?? 'Widyaprada Ahli Madya' }}
+                    {{ $p->position ?: ($p->is_external ? 'Mitra / Eksternal' : 'Widyaprada Ahli Madya') }}
+                    @if($p->is_external && !empty($p->institution))
+                        <br><span style="font-size: 9.5pt;">{{ $p->institution }}</span>
+                    @endif
                 </td>
                 @if($showParticipantDates)
                 <td>
-                    {{ $letter->getFormattedParticipantDates($user->pivot) }}
+                    {{ $p->formatted_dates }}
                 </td>
                 @endif
                 @if($showKetCol)
                 <td style="text-align: center; font-weight: bold;">
-                    {{ $user->pivot->keterangan ?? '-' }}
+                    {{ $p->keterangan ?? '-' }}
                 </td>
                 @endif
             </tr>
@@ -455,8 +467,8 @@
             {{ $letter->purpose }}
         @else
             @php
-                $firstParticipant = $letter->users->first();
-                $firstRole = $firstParticipant ? ($firstParticipant->pivot->custom_role ?? null) : null;
+                $firstParticipant = $letter->combined_participants->first();
+                $firstRole = $firstParticipant ? ($firstParticipant->custom_role ?? null) : null;
             @endphp
             @if($firstRole === 'Narasumber')
                 Untuk menjadi Narasumber Kegiatan {{ $activityTitle }}, yang akan dilaksanakan pada:

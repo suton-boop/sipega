@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\ExternalPartner;
 use App\Models\Letter;
 use App\Models\User;
 use App\Support\LetterPdfAssets;
@@ -14,7 +15,7 @@ class LetterController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Letter::with('users', 'creator');
+        $query = Letter::with(['users', 'externalParticipants', 'creator']);
 
         // Level Pegawai hanya melihat yang sudah Approved yang menugaskan dirinya
         if (auth()->user()->role === 'Pegawai') {
@@ -87,7 +88,7 @@ class LetterController extends Controller
 
     public function show($id)
     {
-        $letter = Letter::with(['users', 'creator', 'approver'])->findOrFail($id);
+        $letter = Letter::with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
 
         // Jika role Pegawai, pastikan dia ditugaskan di surat ini atau suratnya berstatus Approved
         if (auth()->user()->role === 'Pegawai') {
@@ -104,6 +105,7 @@ class LetterController extends Controller
     public function create()
     {
         $users = User::orderBy('name')->get();
+        $externalPartners = ExternalPartner::orderBy('institution')->orderBy('name')->get();
         
         // Template nomor otomatis
         $nextNumber = Letter::generateNextNumber();
@@ -114,7 +116,7 @@ class LetterController extends Controller
             'position' => 'Kepala Balai Penjaminan Mutu Pendidikan Provinsi Kalimantan Timur'
         ];
 
-        return view('admin.letters.create', compact('users', 'nextNumber', 'defaultSignatory'));
+        return view('admin.letters.create', compact('users', 'externalPartners', 'nextNumber', 'defaultSignatory'));
     }
 
     public function store(Request $request)
@@ -145,7 +147,10 @@ class LetterController extends Controller
             'signature_date_type' => 'nullable|in:auto,manual',
             'signed_at' => 'nullable|date',
             'participants' => 'required|array|min:1',
-            'participants.*.user_id' => 'required|exists:users,id',
+            'participants.*.type' => 'nullable|in:internal,external',
+            'participants.*.user_id' => 'required_unless:participants.*.type,external|nullable|exists:users,id',
+            'participants.*.external_name' => 'required_if:participants.*.type,external|nullable|string|max:180',
+            'participants.*.external_institution' => 'nullable|string|max:180',
         ]);
 
         // Model 1 mewajibkan tepat 1 orang
@@ -158,10 +163,12 @@ class LetterController extends Controller
             return back()->withErrors(['date_start' => 'Harap isi minimal 1 tanggal pelaksanaan surat tugas.'])->withInput();
         }
 
-        // Bangun daftar tanggal per peserta untuk validasi bentrok akurat
+        // Bangun daftar tanggal per peserta untuk validasi bentrok akurat (khusus pegawai internal BPMP)
         $userTargetDates = $this->buildParticipantTargetDates($request->participants, $headerDates);
         $participantUserIds = array_keys($userTargetDates);
-        $conflicts = $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, null, false, $headerDates, $userTargetDates);
+        $conflicts = !empty($participantUserIds)
+            ? $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, null, false, $headerDates, $userTargetDates)
+            : [];
         if (!empty($conflicts)) {
             $conflictErrors = [];
             foreach ($conflicts as $c) {
@@ -212,48 +219,7 @@ class LetterController extends Controller
             'approved_at' => $status === 'Approved' ? now() : null,
         ]);
 
-        // Format data pivot peserta
-        $pivotData = [];
-        foreach ($request->participants as $p) {
-            $userId = $p['user_id'];
-            $nip = isset($p['nip']) ? trim($p['nip']) : null;
-            $rawGolongan = isset($p['golongan']) ? trim($p['golongan']) : null;
-            $golongan = User::formatPangkatGolongan($rawGolongan) ?: $rawGolongan;
-            $position = isset($p['position']) ? trim($p['position']) : null;
-            $customRole = $p['custom_role'] ?? null;
-            if ($request->st_model === 'model_1') {
-                $customRole = in_array($customRole, ['Narasumber', 'Mengikuti']) ? $customRole : 'Mengikuti';
-            }
-
-            $pDates = $this->resolveParticipantDates($p);
-            $execDateLabel = isset($p['execution_dates']) ? trim((string) $p['execution_dates']) : null;
-            if (empty($execDateLabel) && !empty($pDates)) {
-                $execDateLabel = Letter::formatIndonesianDateList($pDates, false);
-            }
-
-            $pivotData[$userId] = [
-                'user_nip' => $nip,
-                'user_golongan' => $golongan,
-                'user_position' => $position,
-                'custom_role' => $customRole,
-                'keterangan' => $p['keterangan'] ?? null,
-                'city_destination' => $p['city_destination'] ?? null,
-                'venue' => $p['venue'] ?? null,
-                'execution_dates' => $execDateLabel ?: null,
-                'execution_dates_list' => !empty($pDates) ? json_encode($pDates) : null,
-                'person_in_charge' => $p['person_in_charge'] ?? null,
-            ];
-
-            // Sinkronisasi jika user belum memiliki NIP di database users
-            if (!empty($nip) && $nip !== '-') {
-                $userObj = User::find($userId);
-                if ($userObj && (empty($userObj->nip) || $userObj->nip === '-')) {
-                    $userObj->update(['nip' => $nip]);
-                }
-            }
-        }
-
-        $letter->users()->attach($pivotData);
+        $this->syncParticipants($letter, $request->participants, $request->st_model);
 
         $msg = ($status === 'Approved') 
             ? 'Surat Tugas berhasil dibuat dan langsung Disetujui (Approved). Penugasan otomatis dihitung pada Rekap Tugas!'
@@ -264,9 +230,10 @@ class LetterController extends Controller
 
     public function edit($id)
     {
-        $letter = Letter::with('users')->findOrFail($id);
+        $letter = Letter::with(['users', 'externalParticipants'])->findOrFail($id);
         $users = User::orderBy('name')->get();
-        return view('admin.letters.edit', compact('letter', 'users'));
+        $externalPartners = ExternalPartner::orderBy('institution')->orderBy('name')->get();
+        return view('admin.letters.edit', compact('letter', 'users', 'externalPartners'));
     }
 
     public function update(Request $request, $id)
@@ -294,7 +261,10 @@ class LetterController extends Controller
             'signature_date_type' => 'nullable|in:auto,manual',
             'signed_at' => 'nullable|date',
             'participants' => 'required|array|min:1',
-            'participants.*.user_id' => 'required|exists:users,id',
+            'participants.*.type' => 'nullable|in:internal,external',
+            'participants.*.user_id' => 'required_unless:participants.*.type,external|nullable|exists:users,id',
+            'participants.*.external_name' => 'required_if:participants.*.type,external|nullable|string|max:180',
+            'participants.*.external_institution' => 'nullable|string|max:180',
         ]);
 
         // Model 1 mewajibkan tepat 1 orang
@@ -307,10 +277,12 @@ class LetterController extends Controller
             return back()->withErrors(['date_start' => 'Harap isi minimal 1 tanggal pelaksanaan surat tugas.'])->withInput();
         }
 
-        // Validasi bentrok jadwal pegawai (kecualikan surat ini sendiri)
+        // Validasi bentrok jadwal pegawai (kecualikan surat ini sendiri, khusus internal BPMP)
         $userTargetDates = $this->buildParticipantTargetDates($request->participants, $headerDates);
         $participantUserIds = array_keys($userTargetDates);
-        $conflicts = $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, $letter->id, false, $headerDates, $userTargetDates);
+        $conflicts = !empty($participantUserIds)
+            ? $this->getDutyConflicts($participantUserIds, $dateStart, $dateEnd, $letter->id, false, $headerDates, $userTargetDates)
+            : [];
         if (!empty($conflicts)) {
             $conflictErrors = [];
             foreach ($conflicts as $c) {
@@ -356,16 +328,24 @@ class LetterController extends Controller
             $letter->update(['status' => 'Draft']);
         }
 
-        // Format data pivot peserta
+        $this->syncParticipants($letter, $request->participants, $request->st_model);
+
+        return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil diperbarui.');
+    }
+
+    protected function syncParticipants(Letter $letter, array $participants, string $stModel): void
+    {
         $pivotData = [];
-        foreach ($request->participants as $p) {
-            $userId = $p['user_id'];
-            $nip = isset($p['nip']) ? trim($p['nip']) : null;
-            $rawGolongan = isset($p['golongan']) ? trim($p['golongan']) : null;
-            $golongan = User::formatPangkatGolongan($rawGolongan) ?: $rawGolongan;
-            $position = isset($p['position']) ? trim($p['position']) : null;
+        $externalRows = [];
+
+        foreach (array_values($participants) as $sortOrder => $p) {
+            $type = ($p['type'] ?? 'internal') === 'external' ? 'external' : 'internal';
+            $nip = isset($p['nip']) && trim((string) $p['nip']) !== '' ? trim((string) $p['nip']) : null;
+            $rawGolongan = isset($p['golongan']) && trim((string) $p['golongan']) !== '' ? trim((string) $p['golongan']) : null;
+            $golongan = $rawGolongan ? (User::formatPangkatGolongan($rawGolongan) ?: $rawGolongan) : null;
+            $position = isset($p['position']) && trim((string) $p['position']) !== '' ? trim((string) $p['position']) : null;
             $customRole = $p['custom_role'] ?? null;
-            if ($request->st_model === 'model_1') {
+            if ($stModel === 'model_1') {
                 $customRole = in_array($customRole, ['Narasumber', 'Mengikuti']) ? $customRole : 'Mengikuti';
             }
 
@@ -373,6 +353,48 @@ class LetterController extends Controller
             $execDateLabel = isset($p['execution_dates']) ? trim((string) $p['execution_dates']) : null;
             if (empty($execDateLabel) && !empty($pDates)) {
                 $execDateLabel = Letter::formatIndonesianDateList($pDates, false);
+            }
+
+            if ($type === 'external') {
+                $extName = trim((string) ($p['external_name'] ?? ''));
+                if ($extName === '') {
+                    continue;
+                }
+                $institution = isset($p['external_institution']) && trim((string) $p['external_institution']) !== ''
+                    ? trim((string) $p['external_institution'])
+                    : null;
+
+                $partnerId = !empty($p['external_partner_id']) ? (int) $p['external_partner_id'] : null;
+                if (!$partnerId && !empty($p['save_to_partners'])) {
+                    $partner = ExternalPartner::firstOrCreate(
+                        ['name' => $extName, 'institution' => $institution],
+                        ['nip' => $nip, 'golongan' => $golongan, 'position' => $position]
+                    );
+                    $partnerId = $partner->id;
+                }
+
+                $externalRows[] = [
+                    'external_partner_id' => $partnerId,
+                    'sort_order' => $sortOrder,
+                    'name' => $extName,
+                    'nip' => $nip,
+                    'golongan' => $golongan,
+                    'position' => $position,
+                    'institution' => $institution,
+                    'custom_role' => $customRole,
+                    'keterangan' => $p['keterangan'] ?? null,
+                    'city_destination' => $p['city_destination'] ?? null,
+                    'venue' => $p['venue'] ?? null,
+                    'execution_dates' => $execDateLabel ?: null,
+                    'execution_dates_list' => !empty($pDates) ? $pDates : null,
+                    'person_in_charge' => $p['person_in_charge'] ?? null,
+                ];
+                continue;
+            }
+
+            $userId = $p['user_id'] ?? null;
+            if (!$userId) {
+                continue;
             }
 
             $pivotData[$userId] = [
@@ -386,9 +408,9 @@ class LetterController extends Controller
                 'execution_dates' => $execDateLabel ?: null,
                 'execution_dates_list' => !empty($pDates) ? json_encode($pDates) : null,
                 'person_in_charge' => $p['person_in_charge'] ?? null,
+                'sort_order' => $sortOrder,
             ];
 
-            // Sinkronisasi jika user belum memiliki NIP di database users
             if (!empty($nip) && $nip !== '-') {
                 $userObj = User::find($userId);
                 if ($userObj && (empty($userObj->nip) || $userObj->nip === '-')) {
@@ -398,8 +420,10 @@ class LetterController extends Controller
         }
 
         $letter->users()->sync($pivotData);
-
-        return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil diperbarui.');
+        $letter->externalParticipants()->delete();
+        if (!empty($externalRows)) {
+            $letter->externalParticipants()->createMany($externalRows);
+        }
     }
 
     public function approve(Request $request, $id)
@@ -426,15 +450,17 @@ class LetterController extends Controller
         $maxDate = !empty($allFlatDates) ? max($allFlatDates) : ($letter->date_end ? $letter->date_end->format('Y-m-d') : $minDate);
 
         $participantUserIds = $letter->users->pluck('id')->toArray();
-        $conflicts = $this->getDutyConflicts(
-            $participantUserIds,
-            $minDate,
-            $maxDate,
-            $letter->id,
-            false,
-            $headerDates,
-            $userTargetDates
-        );
+        $conflicts = !empty($participantUserIds)
+            ? $this->getDutyConflicts(
+                $participantUserIds,
+                $minDate,
+                $maxDate,
+                $letter->id,
+                false,
+                $headerDates,
+                $userTargetDates
+            )
+            : [];
 
         if (!empty($conflicts)) {
             $conflictList = [];
@@ -562,6 +588,9 @@ class LetterController extends Controller
     {
         $map = [];
         foreach ($participants as $p) {
+            if (($p['type'] ?? 'internal') === 'external') {
+                continue;
+            }
             $uid = $p['user_id'] ?? null;
             if (!$uid) {
                 continue;
@@ -656,7 +685,7 @@ class LetterController extends Controller
 
     public function downloadPdfSt($id)
     {
-        $letter = Letter::with(['users', 'creator', 'approver'])->findOrFail($id);
+        $letter = Letter::with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
 
         $ttdBase64 = '';
         $stempelBase64 = '';
@@ -686,7 +715,7 @@ class LetterController extends Controller
 
     public function verifyPublic(string $token)
     {
-        $letter = Letter::with(['users', 'approver'])
+        $letter = Letter::with(['users', 'externalParticipants', 'approver'])
             ->where('verification_token', $token)
             ->first();
 
@@ -707,6 +736,7 @@ class LetterController extends Controller
     {
         $letter = Letter::findOrFail($id);
         $letter->users()->detach();
+        $letter->externalParticipants()->delete();
         $letter->delete();
         return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil dihapus.');
     }

@@ -42,16 +42,28 @@
                 </div>
 
                 <div>
-                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">Pegawai Ditugaskan ({{ $letter->users->count() }} Orang)</h2>
+                    @php $allPeople = $letter->combined_participants; @endphp
+                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">Personil Ditugaskan ({{ $allPeople->count() }} Orang)</h2>
                     <div class="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden">
-                        @foreach($letter->users as $idx => $u)
+                        @foreach($allPeople as $idx => $p)
                             <div class="px-4 py-2.5 flex items-center justify-between gap-3 bg-white">
                                 <div>
-                                    <div class="font-bold text-slate-900">{{ $idx + 1 }}. {{ $u->name }}</div>
-                                    <div class="text-[11px] text-slate-500">NIP. {{ $u->pivot->user_nip ?? $u->nip ?? '-' }}</div>
+                                    <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                        <span>{{ $idx + 1 }}. {{ $p->name }}</span>
+                                        @if($p->is_external)
+                                            <span class="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[9px] font-black uppercase">Eksternal</span>
+                                        @endif
+                                    </div>
+                                    <div class="text-[11px] text-slate-500">
+                                        @if($p->is_external)
+                                            {{ $p->institution ?: 'Mitra Eksternal' }}{{ (!empty($p->nip) && $p->nip !== '-') ? ' • NIP. ' . $p->nip : '' }}
+                                        @else
+                                            NIP. {{ $p->nip ?? '-' }}
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="text-right text-[11px] font-semibold text-slate-600">
-                                    {{ $letter->getFormattedParticipantDates($u->pivot) }}
+                                    {{ $p->formatted_dates }}
                                 </div>
                             </div>
                         @endforeach

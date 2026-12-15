@@ -201,8 +201,9 @@
                         </h3>
                         <p class="text-xs text-gray-400 font-bold mt-0.5">Personil pelaksana kegiatan sesuai lampiran resmi surat tugas</p>
                     </div>
+                    @php $allPeople = $letter->combined_participants; @endphp
                     <span class="px-3 py-1 bg-sipega-navy text-white text-xs font-black rounded-xl">
-                        {{ $letter->users->count() }} Orang
+                        {{ $allPeople->count() }} Orang
                     </span>
                 </div>
 
@@ -231,47 +232,56 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-xs">
-                            @foreach($letter->users as $idx => $u)
+                            @foreach($allPeople as $idx => $p)
                                 @php
-                                    $isMe = auth()->id() === $u->id;
+                                    $u = $p->user_model;
+                                    $isMe = !$p->is_external && $u && auth()->id() === $u->id;
                                 @endphp
-                                <tr class="transition-colors {{ $isMe ? 'bg-orange-50/70 border-l-4 border-sipega-orange' : 'hover:bg-gray-50/50' }}">
+                                <tr class="transition-colors {{ $isMe ? 'bg-orange-50/70 border-l-4 border-sipega-orange' : ($p->is_external ? 'bg-indigo-50/30 hover:bg-indigo-50/50' : 'hover:bg-gray-50/50') }}">
                                     <td class="py-4 px-4 text-center font-bold text-gray-400">
                                         {{ $idx + 1 }}
                                     </td>
                                     <td class="py-4 px-6">
                                         <div class="flex items-center gap-3">
-                                            @if($u->photo)
+                                            @if(!$p->is_external && $u && $u->photo)
                                                 <img src="{{ asset('storage/' . $u->photo) }}" class="w-9 h-9 object-cover rounded-xl border border-sipega-navy shadow-sm">
                                             @else
-                                                <div class="w-9 h-9 bg-sipega-navy flex items-center justify-center rounded-xl text-white font-black text-xs shadow-sm">
-                                                    {{ substr($u->name, 0, 1) }}
+                                                <div class="w-9 h-9 {{ $p->is_external ? 'bg-indigo-600' : 'bg-sipega-navy' }} flex items-center justify-center rounded-xl text-white font-black text-xs shadow-sm">
+                                                    {{ substr($p->name, 0, 1) }}
                                                 </div>
                                             @endif
                                             <div>
-                                                <div class="font-black text-sipega-navy text-sm flex items-center gap-1.5">
-                                                    <span>{{ $u->name }}</span>
-                                                    @if($isMe)
+                                                <div class="font-black text-sipega-navy text-sm flex items-center gap-1.5 flex-wrap">
+                                                    <span>{{ $p->name }}</span>
+                                                    @if($p->is_external)
+                                                        <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 border border-indigo-200 text-[9px] font-black rounded-md uppercase">Eksternal</span>
+                                                    @elseif($isMe)
                                                         <span class="px-2 py-0.5 bg-sipega-orange text-white text-[9px] font-black rounded-md uppercase">Anda</span>
                                                     @endif
                                                 </div>
-                                                <div class="text-[10px] text-gray-400 font-bold tracking-tight mt-0.5">{{ $u->email }}</div>
+                                                <div class="text-[10px] text-gray-400 font-bold tracking-tight mt-0.5">
+                                                    {{ $p->is_external ? ($p->institution ?: 'Mitra Eksternal') : ($u?->email ?? '-') }}
+                                                </div>
                                             </div>
                                         </div>
                                     </td>
                                     <td class="py-4 px-5">
-                                        <div class="font-bold text-gray-800">{{ $u->pivot->user_nip ?: ($u->nip ?? '-') }}</div>
+                                        <div class="font-bold text-gray-800">{{ $p->nip ?: '-' }}</div>
                                         <div class="text-[10px] text-gray-500 font-medium mt-0.5">
-                                            {{ \App\Models\User::formatPangkatGolongan($u->pivot->user_golongan) ?: ($u->pangkat_golongan ?? $u->golongan ?? '-') }}
+                                            {{ $p->golongan ?: '-' }}
                                         </div>
                                     </td>
                                     <td class="py-4 px-5">
                                         <div class="font-bold text-gray-800">
-                                            {{ $u->pivot->user_position ?: ($u->position ?? '-') }}
+                                            {{ $p->position ?: '-' }}
                                         </div>
                                     </td>
                                     <td class="py-4 px-5">
-                                        @if($u->gugus_mutu)
+                                        @if($p->is_external)
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-lg text-[10px] font-bold">
+                                                🤝 {{ $p->institution ?: 'Eksternal' }}
+                                            </span>
+                                        @elseif($u && $u->gugus_mutu)
                                             <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-lg text-[10px] font-bold">
                                                 🏛️ {{ $u->gugus_mutu }}
                                             </span>
@@ -281,36 +291,36 @@
                                     </td>
                                     @if($letter->st_model === 'model_1')
                                         <td class="py-4 px-5">
-                                            <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg border {{ ($u->pivot->custom_role ?? 'Mengikuti') === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-800 border-blue-200' }}">
-                                                {{ $u->pivot->custom_role ?: 'Mengikuti' }}
+                                            <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg border {{ ($p->custom_role ?? 'Mengikuti') === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-800 border-blue-200' }}">
+                                                {{ $p->custom_role ?: 'Mengikuti' }}
                                             </span>
                                         </td>
                                     @elseif($letter->st_model === 'model_4')
                                         <td class="py-4 px-5">
-                                            <span class="font-bold text-gray-800">{{ $u->pivot->city_destination ?: '-' }}</span>
+                                            <span class="font-bold text-gray-800">{{ $p->city_destination ?: '-' }}</span>
                                         </td>
                                         <td class="py-4 px-5">
                                             <span class="px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-lg text-[10px] font-bold">
-                                                {{ $u->pivot->custom_role ?: 'Petugas' }}
+                                                {{ $p->custom_role ?: 'Petugas' }}
                                             </span>
                                         </td>
                                         <td class="py-4 px-5">
                                             <span class="text-gray-700 font-medium">
-                                                {!! nl2br(e($u->pivot->venue ?: '-')) !!}
+                                                {!! nl2br(e($p->venue ?: '-')) !!}
                                             </span>
                                         </td>
                                     @endif
                                     @if($letter->st_model === 'model_4' || $letter->hasDifferentParticipantDates())
                                         <td class="py-4 px-5">
                                             <span class="text-xs font-bold text-sipega-navy">
-                                                {{ $letter->getFormattedParticipantDates($u->pivot) }}
+                                                {{ $p->formatted_dates }}
                                             </span>
                                         </td>
                                     @endif
                                     @if($letter->show_keterangan || $letter->st_model === 'model_5')
                                         <td class="py-4 px-5">
                                             <span class="text-gray-700 font-medium">
-                                                {{ $u->pivot->keterangan ?: '-' }}
+                                                {{ $p->keterangan ?: '-' }}
                                             </span>
                                         </td>
                                     @endif

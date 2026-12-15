@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ExternalPartner;
 use App\Models\Letter;
 use App\Models\User;
 use App\Support\LetterPdfAssets;
@@ -23,6 +24,8 @@ class LetterApprovalSignatureTest extends TestCase
 
     private function buildSqliteLetterSchema(): void
     {
+        Schema::dropIfExists('letter_external_participants');
+        Schema::dropIfExists('external_partners');
         Schema::dropIfExists('letter_user');
         Schema::dropIfExists('letters');
         Schema::dropIfExists('users');
@@ -96,6 +99,37 @@ class LetterApprovalSignatureTest extends TestCase
             $table->text('keterangan')->nullable();
             $table->string('city_destination')->nullable();
             $table->string('venue')->nullable();
+            $table->string('execution_dates')->nullable();
+            $table->json('execution_dates_list')->nullable();
+            $table->string('person_in_charge')->nullable();
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('external_partners', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('nip')->nullable();
+            $table->string('golongan')->nullable();
+            $table->string('position')->nullable();
+            $table->string('institution')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('letter_external_participants', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('letter_id');
+            $table->unsignedBigInteger('external_partner_id')->nullable();
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->string('name');
+            $table->string('nip')->nullable();
+            $table->string('golongan')->nullable();
+            $table->string('position')->nullable();
+            $table->string('institution')->nullable();
+            $table->string('custom_role')->nullable();
+            $table->string('keterangan')->nullable();
+            $table->string('city_destination')->nullable();
+            $table->text('venue')->nullable();
             $table->string('execution_dates')->nullable();
             $table->json('execution_dates_list')->nullable();
             $table->string('person_in_charge')->nullable();
@@ -283,5 +317,126 @@ class LetterApprovalSignatureTest extends TestCase
         $this->assertStringContainsString('alt="QR Verifikasi ST"', $approvedHtml);
         $this->assertStringContainsString('SCAN HERE', $approvedHtml);
         $this->assertStringNotContainsString('Verifikasi Dokumen Resmi', $approvedHtml);
+    }
+
+    public function test_mixed_internal_and_external_aptp_participants_flow(): void
+    {
+        $kasubag = $this->createUser('Kasubag', ['nip' => '197501012000031011']);
+        $pegawai = $this->createUser('Pegawai', ['name' => 'Sutono, S.Kom.', 'nip' => '198109282002121005']);
+
+        $resp = $this->actingAs($kasubag)->post(route('letters.store'), [
+            'st_model' => 'model_2',
+            'category' => 'DLN',
+            'title' => 'Implementasi Kemitraan dengan APTP Kaltim',
+            'execution_date_mode' => 'range',
+            'date_start' => '2026-12-20',
+            'date_end' => '2026-12-21',
+            'location' => 'Samarinda',
+            'action_type' => 'approve',
+            'participants' => [
+                [
+                    'type' => 'external',
+                    'external_name' => 'Dr. Ir. Andi Baso, M.Si.',
+                    'external_institution' => 'APTP Provinsi Kalimantan Timur',
+                    'save_to_partners' => '1',
+                    'nip' => '',
+                    'golongan' => '',
+                    'position' => 'Ketua Tim APTP Kaltim',
+                    'custom_role' => 'Narasumber',
+                ],
+                [
+                    'type' => 'internal',
+                    'user_id' => $pegawai->id,
+                    'nip' => $pegawai->nip,
+                    'golongan' => $pegawai->golongan,
+                    'position' => $pegawai->position,
+                    'custom_role' => 'Petugas',
+                ],
+            ],
+        ]);
+
+        $resp->assertRedirect();
+        $resp->assertSessionHasNoErrors();
+
+        $letter = Letter::with(['users', 'externalParticipants'])->firstOrFail();
+        $this->assertSame('Approved', $letter->status);
+        $this->assertCount(1, $letter->users);
+        $this->assertCount(1, $letter->externalParticipants);
+
+        // Partner automatically saved to external_partners for reuse
+        $this->assertDatabaseHas('external_partners', [
+            'name' => 'Dr. Ir. Andi Baso, M.Si.',
+            'institution' => 'APTP Provinsi Kalimantan Timur',
+        ]);
+        $this->assertSame(1, ExternalPartner::count());
+
+        // Preserves exact order (sort_order 0 = external, 1 = internal)
+        $combined = $letter->combined_participants;
+        $this->assertCount(2, $combined);
+        $this->assertTrue($combined[0]->is_external);
+        $this->assertSame('Dr. Ir. Andi Baso, M.Si.', $combined[0]->name);
+        $this->assertFalse($combined[1]->is_external);
+        $this->assertSame('Sutono, S.Kom.', $combined[1]->name);
+
+        // PDF & public QR view display both internal and external APTP participants
+        $pdfHtml = view('admin.letters.pdf', [
+            'letter' => $letter,
+            'ttdBase64' => '',
+            'stempelBase64' => '',
+            'qrBase64' => '',
+        ])->render();
+        $this->assertStringContainsString('Dr. Ir. Andi Baso, M.Si.', $pdfHtml);
+        $this->assertStringContainsString('APTP Provinsi Kalimantan Timur', $pdfHtml);
+        $this->assertStringContainsString('Sutono, S.Kom.', $pdfHtml);
+
+        auth()->logout();
+        $verifyResp = $this->get(route('letters.verify_public', $letter->verification_token));
+        $verifyResp->assertOk();
+        $verifyResp->assertSee('Dr. Ir. Andi Baso, M.Si.');
+        $verifyResp->assertSee('APTP Provinsi Kalimantan Timur');
+        $verifyResp->assertSee('Sutono, S.Kom.');
+
+        // External partner is NOT added to users table and deleting cleans external rows
+        $this->assertDatabaseMissing('users', ['name' => 'Dr. Ir. Andi Baso, M.Si.']);
+        $this->actingAs($kasubag)->delete(route('letters.destroy', $letter->id))->assertRedirect();
+        $this->assertDatabaseCount('letter_external_participants', 0);
+    }
+
+    public function test_external_only_letter_can_be_created_approved_and_verified(): void
+    {
+        $kasubag = $this->createUser('Kasubag', ['nip' => '197501012000031012']);
+
+        $this->actingAs($kasubag)->post(route('letters.store'), [
+            'st_model' => 'model_1',
+            'category' => 'DLN',
+            'title' => 'Penugasan Tenaga Ahli APTP Prov. Kaltim',
+            'execution_date_mode' => 'range',
+            'date_start' => '2026-12-22',
+            'date_end' => '2026-12-22',
+            'location' => 'Balikpapan',
+            'action_type' => 'save',
+            'participants' => [
+                [
+                    'type' => 'external',
+                    'external_name' => 'Siti Rahmah, S.Pd.',
+                    'external_institution' => 'APTP Provinsi Kalimantan Timur',
+                    'position' => 'Fasilitator Daerah',
+                    'custom_role' => 'Narasumber',
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $letter = Letter::with(['users', 'externalParticipants'])->firstOrFail();
+        $this->assertSame('Draft', $letter->status);
+        $this->assertCount(0, $letter->users);
+        $this->assertCount(1, $letter->externalParticipants);
+
+        $this->actingAs($kasubag)->post(route('letters.approve', $letter->id), [
+            'number_mode' => 'auto',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $letter->refresh();
+        $this->assertSame('Approved', $letter->status);
+        $this->assertNotEmpty($letter->verification_token);
     }
 }

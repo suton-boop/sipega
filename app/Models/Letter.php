@@ -123,9 +123,82 @@ class Letter extends Model
                 'venue',
                 'execution_dates',
                 'execution_dates_list',
-                'person_in_charge'
+                'person_in_charge',
+                'sort_order'
             )
             ->withTimestamps();
+    }
+
+    public function externalParticipants()
+    {
+        return $this->hasMany(LetterExternalParticipant::class, 'letter_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Gabungkan peserta internal (BPMP) dan eksternal (Mitra/APTP) sesuai urutan baris.
+     */
+    public function getCombinedParticipantsAttribute()
+    {
+        $items = collect();
+
+        foreach ($this->users as $idx => $u) {
+            $pivot = $u->pivot;
+            $items->push((object) [
+                'is_external' => false,
+                'sort_order' => (int) ($pivot->sort_order ?? $idx),
+                'user_id' => $u->id,
+                'name' => $u->name,
+                'nip' => $pivot->user_nip ?: ($u->nip ?? null),
+                'golongan' => self::formatGolonganSafe($pivot->user_golongan) ?: ($u->pangkat_golongan ?? $u->golongan ?? null),
+                'position' => $pivot->user_position ?: ($u->position ?? 'Widyaprada Ahli Madya'),
+                'institution' => 'BPMP Provinsi Kalimantan Timur',
+                'custom_role' => $pivot->custom_role ?? 'Petugas',
+                'keterangan' => $pivot->keterangan ?? null,
+                'city_destination' => $pivot->city_destination ?? null,
+                'venue' => $pivot->venue ?? null,
+                'execution_dates' => $pivot->execution_dates ?? null,
+                'execution_dates_list' => $pivot->execution_dates_list ?? null,
+                'person_in_charge' => $pivot->person_in_charge ?? null,
+                'formatted_dates' => $this->getFormattedParticipantDates($pivot),
+                'user_model' => $u,
+                'external_model' => null,
+            ]);
+        }
+
+        foreach ($this->externalParticipants as $idx => $ext) {
+            $items->push((object) [
+                'is_external' => true,
+                'sort_order' => (int) ($ext->sort_order ?? (1000 + $idx)),
+                'user_id' => null,
+                'name' => $ext->name,
+                'nip' => $ext->nip,
+                'golongan' => self::formatGolonganSafe($ext->golongan) ?: $ext->golongan,
+                'position' => $ext->position ?: 'Mitra / Pegawai Eksternal',
+                'institution' => $ext->institution,
+                'custom_role' => $ext->custom_role ?? 'Petugas',
+                'keterangan' => $ext->keterangan,
+                'city_destination' => $ext->city_destination,
+                'venue' => $ext->venue,
+                'execution_dates' => $ext->execution_dates,
+                'execution_dates_list' => $ext->execution_dates_list,
+                'person_in_charge' => $ext->person_in_charge,
+                'formatted_dates' => $this->getFormattedParticipantDates($ext),
+                'user_model' => null,
+                'external_model' => $ext,
+            ]);
+        }
+
+        return $items->sortBy('sort_order')->values();
+    }
+
+    private static function formatGolonganSafe(?string $raw): ?string
+    {
+        if (empty($raw)) {
+            return null;
+        }
+        return User::formatPangkatGolongan($raw) ?: $raw;
     }
 
     public function travelReports()
@@ -361,6 +434,11 @@ class Letter extends Model
     {
         foreach ($this->users as $u) {
             if (!empty($u->pivot->execution_dates) || !empty($u->pivot->execution_dates_list)) {
+                return true;
+            }
+        }
+        foreach ($this->externalParticipants as $ext) {
+            if (!empty($ext->execution_dates) || !empty($ext->execution_dates_list)) {
                 return true;
             }
         }

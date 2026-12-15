@@ -368,270 +368,7 @@
                 </div>
 
                 <!-- 4. TABEL PERSONIL DITUGASKAN -->
-                <div class="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-gray-100 shadow-xl space-y-6 mt-6">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">LANGKAH 4</span>
-                            <h3 class="text-xl font-black text-sipega-navy mt-2">Daftar Pegawai Ditugaskan</h3>
-                        </div>
-                        <template x-if="selectedModel !== 'model_1'">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <label class="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] font-black text-amber-900 cursor-pointer">
-                                    <input type="checkbox" x-model="hasDifferentParticipantDates" @change="if (!hasDifferentParticipantDates) { participants.forEach((_, i) => clearParticipantDates(i)); }" class="rounded text-sipega-orange focus:ring-sipega-orange">
-                                    <span>📅 Tanggal Berbeda per Pegawai</span>
-                                </label>
-                                <button type="button" @click="addRow()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition flex items-center gap-2 shadow-sm">
-                                    <span>➕</span> Tambah Pegawai
-                                </button>
-                            </div>
-                        </template>
-                    </div>
-
-                    <!-- Indikator Pengecekan Bentrok Jadwal -->
-                    <div x-show="isLoadingConflicts" class="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl text-xs text-blue-700 flex items-center gap-2.5">
-                        <span class="animate-spin text-base">🔄</span>
-                        <span class="font-bold">Memeriksa ketersediaan dan jadwal dinas pegawai untuk tanggal yang dipilih...</span>
-                    </div>
-
-                    <div x-show="!isLoadingConflicts && Object.keys(busyUsers).length > 0" class="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-lg">🛡️</span>
-                            <div>
-                                <span class="font-black block">Sistem Ketat Penunjukan Pegawai Aktif</span>
-                                <span class="text-[11px] text-amber-700">Terdapat <b class="text-red-600" x-text="Object.keys(busyUsers).length"></b> pegawai yang sedang bertugas pada rentang tanggal ini. Pegawai tersebut otomatis dikunci dan tidak dapat dipilih.</span>
-                            </div>
-                        </div>
-                        <span class="px-2.5 py-1 bg-amber-200/80 text-amber-900 rounded-lg text-[10px] font-black uppercase tracking-wider">Terkunci Otomatis</span>
-                    </div>
-
-                    <div x-show="hasSelectedConflict()" class="p-3.5 bg-red-50 border border-red-300 rounded-2xl text-xs text-red-900 flex items-center gap-3">
-                        <span class="text-xl">⚠️</span>
-                        <div>
-                            <span class="font-black block">Peringatan Bentrok Jadwal Pegawai!</span>
-                            <span class="text-[11px] text-red-700">Terdapat pegawai terpilih yang memiliki jadwal tugas dinas lain pada tanggal ini. Mohon ganti pegawai pada baris yang ditandai merah sebelum menyimpan surat tugas.</span>
-                        </div>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-gray-50 text-[10px] font-black uppercase tracking-wider text-gray-500 border-b border-gray-200">
-                                    <th class="py-3 px-4 w-12 text-center">No</th>
-                                    <th class="py-3 px-4 min-w-[220px]">Pilih Pegawai</th>
-                                    <th class="py-3 px-4 min-w-[180px]">NIP & Golongan</th>
-                                    <th class="py-3 px-4 min-w-[180px]">Jabatan</th>
-                                    
-                                    <!-- Kolom Khusus Model 1 (Peran) -->
-                                    <template x-if="selectedModel === 'model_1'">
-                                        <th class="py-3 px-4 min-w-[120px]">Peran</th>
-                                    </template>
-                                    
-                                    <template x-if="selectedModel === 'model_4'">
-                                        <th class="py-3 px-4 min-w-[140px]">Kab / Kota</th>
-                                    </template>
-                                    <template x-if="selectedModel === 'model_4'">
-                                        <th class="py-3 px-4 min-w-[120px]">Peran</th>
-                                    </template>
-                                    <template x-if="selectedModel === 'model_4'">
-                                        <th class="py-3 px-4 min-w-[160px]">Tempat Spesifik</th>
-                                    </template>
-                                    <template x-if="selectedModel === 'model_4' && hasDifferentParticipantDates">
-                                        <th class="py-3 px-4 min-w-[340px]">Tanggal</th>
-                                    </template>
-                                    <template x-if="selectedModel === 'model_4'">
-                                        <th class="py-3 px-4 min-w-[160px]">Penanggung Jawab</th>
-                                    </template>
-
-                                    <template x-if="selectedModel !== 'model_4' && hasDifferentParticipantDates">
-                                        <th class="py-3 px-4 min-w-[340px]">Tanggal Pelaksanaan Pegawai</th>
-                                    </template>
-
-                                    <template x-if="showKeterangan || selectedModel === 'model_5'">
-                                        <th class="py-3 px-4 min-w-[140px]">Keterangan</th>
-                                    </template>
-
-                                    <th class="py-3 px-4 w-16 text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-xs">
-                                <template x-for="(row, index) in participants" :key="index">
-                                    <tr :class="busyUsers[row.user_id] ? 'bg-red-50/70 border-2 border-red-300' : 'hover:bg-gray-50/50'">
-                                        <td class="py-3 px-4 text-center font-bold text-gray-400" x-text="index + 1"></td>
-                                        <td class="py-3 px-4">
-                                            <select :name="`participants[${index}][user_id]`" 
-                                                    x-model="row.user_id" 
-                                                    @change="onUserSelect(index)" 
-                                                    required 
-                                                    :class="busyUsers[row.user_id] ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-200'"
-                                                    class="w-full text-xs font-bold rounded-xl focus:border-sipega-orange focus:ring-sipega-orange py-2">
-                                                <option value="">-- Pilih Pegawai --</option>
-                                                @foreach($users as $u)
-                                                <option value="{{ $u->id }}"
-                                                        :disabled="busyUsers['{{ $u->id }}'] !== undefined"
-                                                        :class="busyUsers['{{ $u->id }}'] ? 'text-red-500 bg-red-50 font-bold' : ''">
-                                                    {{ $u->name }}
-                                                </option>
-                                                @endforeach
-                                            </select>
-
-                                            <!-- Peringatan di Bawah Dropdown jika bentrok -->
-                                            <template x-if="busyUsers[row.user_id]">
-                                                <div class="mt-1.5 p-2 bg-red-100/70 border border-red-200 rounded-xl text-[10px] text-red-800 flex items-start gap-1">
-                                                    <span class="text-xs">🚫</span>
-                                                    <div>
-                                                        <b>Sedang Dinas:</b> <span x-text="busyUsers[row.user_id].title"></span>
-                                                        (<span x-text="busyUsers[row.user_id].date_range"></span>)
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </td>
-                                        <!-- NIP & Golongan (Bisa diedit/diisi manual) -->
-                                        <td class="py-3 px-4">
-                                            <div class="space-y-1.5">
-                                                <div>
-                                                    <label class="text-[9px] font-black uppercase tracking-wider text-gray-400 block mb-0.5">NIP (Bisa diedit/diisi)</label>
-                                                    <input type="text" 
-                                                           :name="`participants[${index}][nip]`" 
-                                                           x-model="row.nip" 
-                                                           placeholder="Contoh: 198001012005011001" 
-                                                           class="w-full text-xs font-mono font-bold rounded-xl border-gray-200 py-1.5 px-2.5 focus:border-sipega-orange focus:ring-sipega-orange">
-                                                </div>
-                                                <div>
-                                                    <label class="text-[9px] font-black uppercase tracking-wider text-gray-400 block mb-0.5">Pangkat / Golongan</label>
-                                                    <input type="text" 
-                                                           :name="`participants[${index}][golongan]`" 
-                                                           x-model="row.golongan" 
-                                                           placeholder="Contoh: Pembina, IV/a" 
-                                                           list="pangkatGolonganListEdit"
-                                                           class="w-full text-[11px] font-medium rounded-xl border-gray-200 py-1 px-2.5 focus:border-sipega-orange focus:ring-sipega-orange">
-                                                    <datalist id="pangkatGolonganListEdit">
-                                                        @foreach(\App\Models\User::PANGKAT_GOLONGAN as $full)
-                                                            <option value="{{ $full }}"></option>
-                                                        @endforeach
-                                                    </datalist>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        <!-- Jabatan (Bisa diedit/diisi manual) -->
-                                        <td class="py-3 px-4">
-                                            <label class="text-[9px] font-black uppercase tracking-wider text-gray-400 block mb-0.5">Jabatan Pegawai</label>
-                                            <input type="text" 
-                                                   :name="`participants[${index}][position]`" 
-                                                   x-model="row.position" 
-                                                   placeholder="Contoh: Widyaprada Ahli Madya" 
-                                                   class="w-full text-xs font-semibold rounded-xl border-gray-200 py-1.5 px-2.5 focus:border-sipega-orange focus:ring-sipega-orange">
-                                        </td>
-
-                                        <!-- Khusus Model 1: Status Peran Pegawai -->
-                                        <template x-if="selectedModel === 'model_1'">
-                                            <td class="py-3 px-4">
-                                                <span class="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 border"
-                                                      :class="model1Role === 'Narasumber' ? 'bg-orange-50 text-sipega-orange border-orange-200' : 'bg-blue-50 text-blue-700 border-blue-200'"
-                                                      x-text="model1Role === 'Narasumber' ? 'Narasumber' : 'Mengikuti'">
-                                                </span>
-                                            </td>
-                                        </template>
-
-                                        <!-- Hidden input untuk custom_role bila bukan model_4 -->
-                                        <template x-if="selectedModel !== 'model_4'">
-                                            <input type="hidden" :name="`participants[${index}][custom_role]`" :value="selectedModel === 'model_1' ? model1Role : (row.custom_role || 'Petugas')">
-                                        </template>
-
-                                        <!-- Khusus Model 4 -->
-                                        <template x-if="selectedModel === 'model_4'">
-                                            <td class="py-3 px-4 min-w-[170px]">
-                                                <select :name="`participants[${index}][city_destination]`" x-model="row.city_destination" class="w-full text-xs font-semibold rounded-xl border-gray-200 py-2 focus:border-sipega-orange focus:ring-sipega-orange">
-                                                    <option value="">-- Pilih Kab/Kota/Prov --</option>
-                                                    <option value="Provinsi Kalimantan Timur">Provinsi Kalimantan Timur</option>
-                                                    <option value="Kab. Paser">Kab. Paser</option>
-                                                    <option value="Kab. Kutai Kartanegara">Kab. Kutai Kartanegara</option>
-                                                    <option value="Kab. Berau">Kab. Berau</option>
-                                                    <option value="Kab. Kutai Barat">Kab. Kutai Barat</option>
-                                                    <option value="Kab. Kutai Timur">Kab. Kutai Timur</option>
-                                                    <option value="Kab. Penajam Paser Utara">Kab. Penajam Paser Utara</option>
-                                                    <option value="Kab. Mahakam Ulu">Kab. Mahakam Ulu</option>
-                                                    <option value="Kota Balikpapan">Kota Balikpapan</option>
-                                                    <option value="Kota Bontang">Kota Bontang</option>
-                                                    <option value="Kota Samarinda">Kota Samarinda</option>
-                                                    <template x-if="row.city_destination && !['Provinsi Kalimantan Timur','Kab. Paser','Kab. Kutai Kartanegara','Kab. Berau','Kab. Kutai Barat','Kab. Kutai Timur','Kab. Penajam Paser Utara','Kab. Mahakam Ulu','Kota Balikpapan','Kota Bontang','Kota Samarinda'].includes(row.city_destination)">
-                                                        <option :value="row.city_destination" x-text="row.city_destination" selected></option>
-                                                    </template>
-                                                </select>
-                                            </td>
-                                        </template>
-                                        <template x-if="selectedModel === 'model_4'">
-                                            <td class="py-3 px-4 min-w-[140px]">
-                                                <select :name="`participants[${index}][custom_role]`" x-model="row.custom_role" class="w-full text-xs font-semibold rounded-xl border-gray-200 py-2 focus:border-sipega-orange focus:ring-sipega-orange">
-                                                    <option value="Petugas">Petugas</option>
-                                                    <option value="Narasumber">Narasumber</option>
-                                                    <option value="Panitia">Panitia</option>
-                                                    <option value="Fasilitator">Fasilitator</option>
-                                                    <option value="Pendamping">Pendamping</option>
-                                                </select>
-                                            </td>
-                                        </template>
-                                        <template x-if="selectedModel === 'model_4'">
-                                            <td class="py-3 px-4 min-w-[220px]">
-                                                <div class="space-y-1.5">
-                                                    <template x-for="(vItem, vIdx) in (row.venues || [''])" :key="vIdx">
-                                                        <div class="flex items-center gap-1.5">
-                                                            <input type="text" 
-                                                                   x-model="row.venues[vIdx]" 
-                                                                   @input="syncRowVenue(index)"
-                                                                   placeholder="Contoh: SMPN 2 Tanah Grogot" 
-                                                                   class="w-full text-xs rounded-xl border-gray-200 py-1.5 px-2.5 focus:border-sipega-orange focus:ring-sipega-orange">
-                                                            <template x-if="row.venues && row.venues.length > 1">
-                                                                <button type="button" 
-                                                                        @click="removeVenue(index, vIdx)" 
-                                                                        class="text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg p-1 transition" 
-                                                                        title="Hapus tempat ini">
-                                                                    ✕
-                                                                </button>
-                                                            </template>
-                                                        </div>
-                                                    </template>
-                                                    
-                                                    <button type="button" 
-                                                            @click="addVenue(index)" 
-                                                            class="inline-flex items-center gap-1 text-[11px] font-black text-sipega-orange hover:text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl px-2.5 py-1 transition mt-1 shadow-sm">
-                                                        <span>➕</span> Tambah Tempat
-                                                    </button>
-                                                    <input type="hidden" :name="`participants[${index}][venue]`" :value="row.venue">
-                                                </div>
-                                            </td>
-                                        </template>
-                                        <template x-if="selectedModel === 'model_4' && hasDifferentParticipantDates">
-                                            @include('admin.letters.partials.participant-date-cell')
-                                        </template>
-                                        <template x-if="selectedModel === 'model_4'">
-                                            <td class="py-3 px-4 min-w-[160px]">
-                                                <input type="text" :name="`participants[${index}][person_in_charge]`" x-model="row.person_in_charge" placeholder="Dr. Jarwoko, M.Pd." class="w-full text-xs rounded-xl border-gray-200 py-2">
-                                            </td>
-                                        </template>
-                                        <template x-if="selectedModel !== 'model_4' && hasDifferentParticipantDates">
-                                            @include('admin.letters.partials.participant-date-cell')
-                                        </template>
-
-                                    <template x-if="showKeterangan || selectedModel === 'model_5'">
-                                            <td class="py-3 px-4">
-                                                <input type="text" :name="`participants[${index}][keterangan]`" x-model="row.keterangan" placeholder="SPMI / LITNUM..." class="w-full text-xs font-bold rounded-xl border-gray-200 py-2">
-                                            </td>
-                                        </template>
-
-                                        <td class="py-3 px-4 text-center">
-                                            <template x-if="participants.length > 1 && selectedModel !== 'model_1'">
-                                                <button type="button" @click="removeRow(index)" class="text-red-500 hover:text-red-700 font-bold p-1 rounded-lg hover:bg-red-50" title="Hapus Baris">
-                                                    ✕
-                                                </button>
-                                            </template>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                @include('admin.letters.partials.participants-table')
 
                 <!-- 5. PENANDATANGAN & AKSI -->
                 <div class="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-gray-100 shadow-xl space-y-6 mt-6">
@@ -825,35 +562,46 @@
     </div>
 
     @php
-        $firstRole = $letter->users->first()?->pivot?->custom_role;
+        $firstRole = $letter->combined_participants->first()?->custom_role;
         $defaultModel1Role = ($firstRole === 'Narasumber') ? 'Narasumber' : 'Mengikuti';
 
-        $initialParticipants = $letter->users->map(function($u) use ($letter, $defaultModel1Role) {
-            $rawVenue = $u->pivot->venue ?? '';
+        $initialParticipants = $letter->combined_participants->map(function($p) use ($letter, $defaultModel1Role) {
+            $rawVenue = $p->venue ?? '';
             $splitVenues = !empty($rawVenue) ? array_values(array_filter(explode("\n", $rawVenue))) : [''];
             if (empty($splitVenues)) $splitVenues = [''];
 
             return [
-                'user_id' => $u->id,
-                'nip' => $u->pivot->user_nip ?? (($u->nip && $u->nip !== '-') ? $u->nip : ''),
-                'golongan' => \App\Models\User::formatPangkatGolongan($u->pivot->user_golongan) ?? ($u->pangkat_golongan ?? ($u->golongan ?? 'Pembina, IV/a')),
-                'position' => $u->pivot->user_position ?? ($u->position ?? 'Widyaprada Ahli Madya'),
-                'custom_role' => $u->pivot->custom_role ?? ($letter->st_model === 'model_1' ? $defaultModel1Role : 'Petugas'),
-                'keterangan' => $u->pivot->keterangan ?? '',
-                'city_destination' => $u->pivot->city_destination ?? '',
+                'type' => $p->is_external ? 'external' : 'internal',
+                'user_id' => $p->is_external ? '' : (string) $p->user_id,
+                'external_partner_id' => $p->external_model?->external_partner_id ? (string) $p->external_model->external_partner_id : '',
+                'external_name' => $p->is_external ? $p->name : '',
+                'external_institution' => $p->is_external ? ($p->institution ?? '') : '',
+                'save_to_partners' => false,
+                'nip' => ($p->nip && $p->nip !== '-') ? $p->nip : '',
+                'golongan' => $p->golongan ?? '',
+                'position' => $p->position ?? '',
+                'custom_role' => $p->custom_role ?? ($letter->st_model === 'model_1' ? $defaultModel1Role : 'Petugas'),
+                'keterangan' => $p->keterangan ?? '',
+                'city_destination' => $p->city_destination ?? '',
                 'venue' => $rawVenue,
                 'venues' => $splitVenues,
-                'execution_dates' => $u->pivot->execution_dates ?? '',
-                'execution_dates_list' => \App\Models\Letter::normalizeDateArray($u->pivot->execution_dates_list ?? []),
+                'execution_dates' => $p->execution_dates ?? '',
+                'execution_dates_list' => \App\Models\Letter::normalizeDateArray($p->execution_dates_list ?? []),
                 'date_start' => '',
                 'date_end' => '',
                 'new_date' => '',
-                'person_in_charge' => $u->pivot->person_in_charge ?? 'Dr. Jarwoko, M.Pd.',
+                'person_in_charge' => $p->person_in_charge ?? 'Dr. Jarwoko, M.Pd.',
             ];
-        });
+        })->values();
+
         if ($initialParticipants->isEmpty()) {
-            $initialParticipants = [[
+            $initialParticipants = collect([[
+                'type' => 'internal',
                 'user_id' => '',
+                'external_partner_id' => '',
+                'external_name' => '',
+                'external_institution' => '',
+                'save_to_partners' => true,
                 'nip' => '',
                 'golongan' => '',
                 'position' => '',
@@ -868,12 +616,13 @@
                 'date_end' => '',
                 'new_date' => '',
                 'person_in_charge' => 'Dr. Jarwoko, M.Pd.'
-            ]];
+            ]]);
         }
     @endphp
 
     <script>
         const allUsersData = @json($users);
+        const allPartnersData = @json($externalPartners ?? []);
 
         function suratTugasEditApp() {
             return {
@@ -1161,9 +910,7 @@
                     }
                 },
 
-                hasSelectedConflict() {
-                    return this.participants.some(p => p.user_id && this.busyUsers[p.user_id]);
-                },
+@include('admin.letters.partials.participants-js-methods')
 
                 handleModelChange(model) {
                     if (model === 'model_1') {
@@ -1183,26 +930,6 @@
                     } else if (model === 'model_5') {
                         this.showKeterangan = true;
                     }
-                },
-
-                addRow() {
-                    this.participants.push({
-                        user_id: '',
-                        nip: '',
-                        golongan: '',
-                        position: '',
-                        custom_role: 'Petugas',
-                        keterangan: '',
-                        city_destination: '',
-                        venue: '',
-                        venues: [''],
-                        execution_dates: '',
-                        execution_dates_list: [],
-                        date_start: '',
-                        date_end: '',
-                        new_date: '',
-                        person_in_charge: 'Dr. Jarwoko, M.Pd.'
-                    });
                 },
 
                 removeRow(idx) {
