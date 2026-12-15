@@ -75,10 +75,10 @@ class Setting extends Model
             'menu_kinerja' => [
                 'label' => '03. Kinerja',
                 'icon' => '🎯',
-                'desc' => 'Kelola RHK, agenda dan realisasi, bukti fisik SKP, serta agenda individu',
+                'desc' => 'Kelola RHK, realisasi agenda, bukti fisik SKP, serta agenda individu',
                 'submenus' => [
                     'submenu_kinerja_rhk' => ['label' => 'Kelola RHK', 'route' => 'agenda.index', 'tag' => 'RHK'],
-                    'submenu_kinerja_agenda' => ['label' => 'Agenda dan Realisasi', 'route' => 'agenda.index', 'tag' => 'SKP'],
+                    'submenu_kinerja_agenda' => ['label' => 'Realisasi Agenda', 'route' => 'agenda.index', 'tag' => 'SKP'],
                     'submenu_kinerja_evidence' => ['label' => 'Bukti Fisik SKP', 'route' => 'evidence.index', 'tag' => 'BUKTI'],
                     'submenu_kinerja_individu' => ['label' => 'Agenda Individu', 'route' => 'schedules.index', 'tag' => 'AGENDA'],
                 ]

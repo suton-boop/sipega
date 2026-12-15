@@ -269,6 +269,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/agenda/item/{id}', [AgendaController::class, 'deleteItem'])->name('agenda.item.destroy');
     Route::get('/agenda/item/{id}/pdf', [AgendaController::class, 'downloadItemPdf'])->name('agenda.item.pdf');
     Route::post('/agenda/item/{id}/generate-pdf', [AgendaController::class, 'regenerateItemPdf'])->name('agenda.item.generate_pdf');
+    Route::get('/agenda/attachments/{attachment}/download', [AgendaController::class, 'downloadAttachment'])->name('agenda.attachments.download');
+    Route::get('/agenda/attachments/{attachment}/preview', [AgendaController::class, 'previewAttachment'])->name('agenda.attachments.preview');
+    Route::post('/agenda/attachments/{attachment}/toggle-merge', [AgendaController::class, 'toggleAttachmentMerge'])->name('agenda.attachments.toggle_merge');
+    Route::delete('/agenda/attachments/{attachment}', [AgendaController::class, 'destroyAttachment'])->name('agenda.attachments.destroy');
     Route::post('/agenda/sync-drive-all', [AgendaController::class, 'syncAllToDrive'])->name('agenda.sync_drive_all');
     Route::post('/agenda/rhk', [AgendaController::class, 'storeRhk'])->name('agenda.rhk.store');
     Route::delete('/agenda/rhk/{id}', [AgendaController::class, 'deleteRhk'])->name('agenda.rhk.destroy');

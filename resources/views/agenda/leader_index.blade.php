@@ -112,6 +112,17 @@
                                                             </a>
                                                         </div>
                                                     @endif
+                                                    @if($item->attachments && $item->attachments->count() > 0)
+                                                        <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                                            @foreach($item->attachments as $att)
+                                                                <a href="{{ route('agenda.attachments.download', $att->id) }}" class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200 rounded-md text-[9px] font-bold text-slate-700 hover:bg-slate-100" title="Unduh {{ $att->original_name }} ({{ $att->human_size }})">
+                                                                    <span class="uppercase text-sipega-orange">[{{ $att->extension }}]</span>
+                                                                    <span class="truncate max-w-[130px]">{{ $att->original_name }}</span>
+                                                                    <span>⬇️</span>
+                                                                </a>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
                                                 </li>
                                                 @endforeach
                                             </ul>

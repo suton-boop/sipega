@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DailyAgendaItem extends Model
 {
@@ -27,5 +28,10 @@ class DailyAgendaItem extends Model
     public function dailyAgenda(): BelongsTo
     {
         return $this->belongsTo(DailyAgenda::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(DailyAgendaAttachment::class, 'daily_agenda_item_id')->orderBy('id');
     }
 }

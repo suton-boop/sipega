@@ -135,8 +135,9 @@
         }
         .footer-table {
             width: 100%;
-            margin-top: 24px;
+            margin-top: 8px;
             border-collapse: collapse;
+            page-break-inside: avoid;
         }
         .footer-table td {
             vertical-align: top;
@@ -147,12 +148,12 @@
         }
         .sig-date {
             font-size: 9pt;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
         .sig-role {
             font-weight: bold;
             font-size: 9.5pt;
-            margin-bottom: 50px;
+            margin-bottom: 22px;
         }
         .sig-name {
             font-weight: 900;
@@ -310,6 +311,37 @@
                 Dokumentasi Kegiatan • Diambil pada: {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }} • Tersemat Watermark SIPEGA
             </div>
         </div>
+    @endif
+
+    @if(!empty($attachments) && $attachments->count() > 0)
+        @php $lampiranRoman = (!empty($photoBase64s) || !empty($photoBase64)) ? 'IV' : 'III'; @endphp
+        <div class="section-label">{{ $lampiranRoman }}. Daftar Lampiran Dokumen Pendukung ({{ $attachments->count() }} Berkas)</div>
+        <table class="ekinerja-table" style="margin-bottom: 10px;">
+            <thead>
+                <tr>
+                    <th width="6%">No</th>
+                    <th width="52%">Nama Dokumen</th>
+                    <th width="16%">Format &amp; Ukuran</th>
+                    <th width="26%">Keterangan Penyimpanan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($attachments as $idx => $att)
+                    <tr>
+                        <td style="text-align: center;">{{ $idx + 1 }}</td>
+                        <td><strong>{{ $att->original_name }}</strong></td>
+                        <td style="text-transform: uppercase;">{{ $att->extension }} ({{ $att->human_size }})</td>
+                        <td>
+                            @if($att->extension === 'pdf' && $att->merge_into_pdf)
+                                Dilampirkan di PDF Utama / Unduhan SIPEGA
+                            @else
+                                Tersedia sebagai berkas unduhan di SIPEGA
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     @endif
 
     <!-- TANDA TANGAN & PENGESAHAN ELEKTRONIK -->

@@ -269,7 +269,7 @@
                             </x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
-                            <x-dropdown-link :href="route('agenda.index')" class="text-[11px] font-bold py-2.5">Agenda dan Realisasi</x-dropdown-link>
+                            <x-dropdown-link :href="route('agenda.index')" class="text-[11px] font-bold py-2.5">Realisasi Agenda</x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
                             <x-dropdown-link :href="route('evidence.index')" class="text-[11px] font-bold py-2.5 text-sipega-navy bg-sipega-orange/5">Bukti Fisik SKP</x-dropdown-link>
@@ -797,7 +797,7 @@
             @endif
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_agenda', 'menu_kinerja'))
             <x-responsive-nav-link :href="route('agenda.index')" :active="request()->routeIs('agenda.index') && !request()->has('open_rhk')" class="text-xs font-medium py-2.5 ps-8">
-                {{ __('Agenda dan Realisasi') }}
+                {{ __('Realisasi Agenda') }}
             </x-responsive-nav-link>
             @endif
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_evidence', 'menu_kinerja'))
