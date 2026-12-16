@@ -177,6 +177,7 @@ class Setting extends Model
                     'submenu_admin_simulation' => ['label' => 'Simulasi Surat Tugas', 'route' => 'duty-simulation.index', 'tag' => 'SIMULASI'],
                     'submenu_admin_users' => ['label' => 'Data Pegawai (NIP & Satker)', 'route' => 'users.index', 'tag' => 'PEGAWAI'],
                     'submenu_admin_monitoring' => ['label' => 'Monitoring & Penilaian (Pimpinan)', 'route' => 'leader.agenda.index', 'tag' => 'MONITORING'],
+                    'submenu_admin_monthly_evidence' => ['label' => 'Monitoring Bukti Fisik Bulanan', 'route' => 'evidence.monthly', 'tag' => 'BUKTI'],
                     'submenu_admin_travel_recap' => ['label' => 'Rekap Dinas Luar', 'route' => 'travel.recap', 'tag' => 'REKAP'],
                     'submenu_admin_calendar' => ['label' => 'Kalender Kerja Dinas', 'route' => 'admin.calendar.index', 'tag' => 'KALENDER'],
                     'submenu_admin_settings' => ['label' => 'Smart Pengaturan', 'route' => 'settings.index', 'tag' => 'SETTINGS'],

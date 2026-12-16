@@ -325,6 +325,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/evidence/{itemId}', [\App\Http\Controllers\EvidenceController::class, 'update'])->name('evidence.update');
     Route::get('/evidence/download/pdf', [\App\Http\Controllers\EvidenceController::class, 'downloadPdf'])->name('evidence.download');
 
+    // MONITORING BUKTI FISIK BULANAN PEGAWAI (Level Pimpinan & Kepegawaian)
+    Route::get('/monitoring/bukti-fisik-bulanan', [\App\Http\Controllers\EvidenceController::class, 'monthlyMonitoring'])->name('evidence.monthly');
+    Route::get('/monitoring/bukti-fisik-bulanan/pdf', [\App\Http\Controllers\EvidenceController::class, 'monthlyMonitoringPdf'])->name('evidence.monthly.pdf');
+    Route::get('/monitoring/bukti-fisik-bulanan/{userId}', [\App\Http\Controllers\EvidenceController::class, 'monthlyMonitoringDetail'])->name('evidence.monthly.detail');
+
     // PUSAT DOKUMEN FISIK & 02. ARSIP
     Route::get('/my-documents', [\App\Http\Controllers\UserDocumentController::class, 'index'])->name('documents.index');
     Route::prefix('arsip')->name('arsip.')->group(function () {

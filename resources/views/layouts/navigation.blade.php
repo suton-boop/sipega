@@ -574,12 +574,12 @@
                     </x-dropdown>
                     @endif
 
-                    <!-- ADMIN (HANYA MUNCUL UNTUK ADMIN, PIMPINAN, KASUBAG, KETUA GM) -->
-                    @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM']) || auth()->user()->hasRole('Ketua GM')))
+                    <!-- ADMIN (MUNCUL UNTUK ADMIN, PIMPINAN, KASUBAG, KEPEGAWAIAN, KETUA GM) -->
+                    @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (auth()->user()->isPimpinanOrAdmin() || auth()->user()->isOperatorKepegawaian() || auth()->user()->hasRole('Ketua GM')))
                     <x-dropdown align="right" width="64">
                         <x-slot name="trigger">
-                            <button data-nav-active="{{ request()->routeIs('leader.*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'true' : 'false' }}"
-                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('leader.*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'text-white' : 'text-slate-200/85 hover:text-white' }}">
+                            <button data-nav-active="{{ request()->routeIs('leader.*', 'evidence.monthly*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('leader.*', 'evidence.monthly*', 'travel.*', 'admin.calendar.*', 'duty-simulation.*', 'performance.recap', 'performance.recalculate', 'performance.pdf', 'attendance.import.*', 'admin.attendance.*', 'pimpinan.auto_evaluation.*', 'users.*', 'settings.*', 'smartpengaturan', 'rbac.*', 'reward.*') ? 'text-white' : 'text-slate-200/85 hover:text-white' }}">
                                 <span class="flex items-center gap-1.5">
                                     <span style="width:6px;height:6px;border-radius:9999px;background:#f59e0b;display:inline-block;"></span>
                                     <span>Admin</span>
@@ -589,8 +589,8 @@
                         </x-slot>
                         <x-slot name="content">
                             <div class="px-4 py-2 text-[8px] font-black text-rose-700 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-rose-50/60">
-                                <span>Peralatan &amp; Evaluasi Pimpinan</span>
-                                <span class="text-[7px] bg-rose-600 text-white px-1.5 py-0.5 rounded font-black">PIMPINAN</span>
+                                <span>Peralatan Pimpinan &amp; Kepegawaian</span>
+                                <span class="text-[7px] bg-rose-600 text-white px-1.5 py-0.5 rounded font-black">MONITORING</span>
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
                             <x-dropdown-link :href="route('pimpinan.auto_evaluation.index')" class="text-[11px] font-bold py-2.5 text-amber-950 bg-amber-50/90 hover:bg-amber-100 flex items-center justify-between">
@@ -604,6 +604,12 @@
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_monitoring', 'menu_admin'))
                             <x-dropdown-link :href="route('leader.agenda.index')" class="text-[11px] font-bold py-2.5 flex items-center justify-between">
                                 <span>Monitoring &amp; Penilaian Pegawai</span>
+                            </x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_monthly_evidence', 'menu_admin'))
+                            <x-dropdown-link :href="route('evidence.monthly')" class="text-[11px] font-bold py-2.5 text-sipega-navy bg-blue-50/70 hover:bg-blue-100 flex items-center justify-between">
+                                <span>Monitoring Bukti Fisik Bulanan</span>
+                                <span class="text-[8px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-black">BUKTI</span>
                             </x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_performance_recap', 'menu_admin'))
@@ -1060,7 +1066,7 @@
             @endif
 
             <!-- ADMIN -->
-            @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM']) || auth()->user()->hasRole('Ketua GM')))
+            @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (auth()->user()->isPimpinanOrAdmin() || auth()->user()->isOperatorKepegawaian() || auth()->user()->hasRole('Ketua GM')))
             <div class="px-6 py-3.5 text-[9px] font-black text-sipega-orange bg-orange-50 uppercase tracking-[0.2em] flex items-center justify-between mt-3 border-y border-orange-200/60">
                 <span class="flex items-center gap-1.5">
                     <span>⚙️</span> ADMIN
@@ -1071,6 +1077,11 @@
             <x-responsive-nav-link :href="route('pimpinan.auto_evaluation.index')" :active="request()->routeIs('pimpinan.auto_evaluation.*')" class="text-xs font-black py-2.5 ps-8 text-amber-900 bg-amber-50 flex items-center justify-between">
                 <span>⚡ {{ __('Otomatisasi Penilaian Pegawai (Jam 24:00)') }}</span>
                 <span class="text-[7px] bg-red-600 text-white px-1.5 py-0.5 rounded font-black">AUTO</span>
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_monthly_evidence', 'menu_admin'))
+            <x-responsive-nav-link :href="route('evidence.monthly')" :active="request()->routeIs('evidence.monthly*')" class="text-xs font-bold py-2.5 ps-8 text-blue-800 bg-blue-50/50">
+                {{ __('Monitoring Bukti Fisik Bulanan') }}
             </x-responsive-nav-link>
             @endif
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_attendance_manage', 'menu_admin'))

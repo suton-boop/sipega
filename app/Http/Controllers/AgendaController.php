@@ -722,9 +722,12 @@ class AgendaController extends Controller
         }
 
         if (!$forMutation) {
-            $canEvaluate = in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM']);
+            $canEvaluate = $user->isPimpinanOrAdmin()
+                || $user->isOperatorKepegawaian()
+                || in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM', 'Kepegawaian', 'Operator'])
+                || $user->hasRole('Ketua GM');
             try {
-                if ($user->hasPermissionTo('evaluate_agenda')) {
+                if ($user->hasPermissionTo('evaluate_agenda') || $user->hasPermissionTo('view_reports')) {
                     $canEvaluate = true;
                 }
             } catch (\Throwable $e) {}
