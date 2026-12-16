@@ -671,11 +671,17 @@
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         @php
-                            $userNameParts = preg_split('/\s+/', trim(Auth::user()->name ?? 'User'));
-                            $userInitials = strtoupper(mb_substr($userNameParts[0] ?? 'U', 0, 1) . mb_substr($userNameParts[1] ?? '', 0, 1));
+                            $navUser = Auth::user();
+                            $navAvatarUrl = $navUser?->profile_photo_url;
+                            $userInitials = $navUser?->initials ?? 'U';
                         @endphp
                         <button class="sipega-user-trigger focus:outline-none text-left">
-                            <span class="sipega-user-avatar">{{ $userInitials }}</span>
+                            @if($navAvatarUrl)
+                                <img src="{{ $navAvatarUrl }}" alt="{{ $navUser->name }}" class="sipega-user-avatar" style="object-fit: cover; padding: 0;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                <span class="sipega-user-avatar" style="display: none;">{{ $userInitials }}</span>
+                            @else
+                                <span class="sipega-user-avatar">{{ $userInitials }}</span>
+                            @endif
                             <span class="sipega-user-meta">
                                 <span class="sipega-user-name">{{ Auth::user()->name }}</span>
                                 <span class="sipega-user-role">{{ Auth::user()->role }}</span>
@@ -1117,9 +1123,18 @@
 
         <!-- Responsive Settings Options -->
         <div class="pt-4 pb-1 border-t border-gray-200">
-            <div class="px-4">
-                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+            <div class="px-4 flex items-center gap-3">
+                @if(Auth::user()?->profile_photo_url)
+                    <img src="{{ Auth::user()->profile_photo_url }}" alt="{{ Auth::user()->name }}" style="width: 40px; height: 40px; border-radius: 9999px; object-fit: cover; border: 2px solid #cbd5e1; flex-shrink: 0;">
+                @else
+                    <div style="width: 40px; height: 40px; border-radius: 9999px; background: #0f1e38; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0;">
+                        {{ Auth::user()?->initials ?? 'U' }}
+                    </div>
+                @endif
+                <div class="min-w-0">
+                    <div class="font-medium text-base text-gray-800 truncate">{{ Auth::user()->name }}</div>
+                    <div class="font-medium text-sm text-gray-500 truncate">{{ Auth::user()->email }}</div>
+                </div>
             </div>
 
             <div class="mt-3 space-y-1">

@@ -215,8 +215,8 @@
                         @foreach($top5Highest as $user)
                         <div class="group relative bg-gray-50 hover:bg-white p-4 rounded-[32px] transition-all duration-500 border border-transparent hover:border-gray-100 hover:shadow-2xl hover:-translate-y-1 flex items-center gap-6">
                             <div class="relative">
-                                @if($user->profile_photo_path)
-                                    <img src="{{ asset('storage/' . $user->profile_photo_path) }}" class="w-20 h-20 rounded-[24px] object-cover shadow-lg border-4 {{ $loop->first ? 'border-sipega-orange' : 'border-white' }} group-hover:scale-110 transition-transform duration-500">
+                                @if($user->profile_photo_url)
+                                    <img src="{{ $user->profile_photo_url }}" class="w-20 h-20 rounded-[24px] object-cover shadow-lg border-4 {{ $loop->first ? 'border-sipega-orange' : 'border-white' }} group-hover:scale-110 transition-transform duration-500">
                                 @else
                                     <div class="w-20 h-20 rounded-[24px] bg-sipega-navy text-white flex items-center justify-center text-2xl font-black shadow-lg border-4 border-white">
                                         {{ substr($user->name, 0, 1) }}
@@ -257,8 +257,8 @@
                         @foreach($top5Lowest as $user)
                         <div class="p-4 flex justify-between items-center group bg-white/5 hover:bg-white/10 rounded-2xl transition-all border border-white/5">
                             <div class="flex items-center gap-4">
-                                @if($user->profile_photo_path)
-                                    <img src="{{ asset('storage/' . $user->profile_photo_path) }}" class="w-10 h-10 rounded-xl object-cover grayscale opacity-50 group-hover:grayscale-0 group-hover:opacity-100 transition-all">
+                                @if($user->profile_photo_url)
+                                    <img src="{{ $user->profile_photo_url }}" class="w-10 h-10 rounded-xl object-cover grayscale opacity-50 group-hover:grayscale-0 group-hover:opacity-100 transition-all">
                                 @else
                                     <div class="w-10 h-10 rounded-xl bg-gray-800 text-gray-500 flex items-center justify-center text-sm font-black italic">
                                         !

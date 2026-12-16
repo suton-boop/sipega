@@ -468,4 +468,73 @@ class PerformanceCalculationTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_daily_performance_view_renders_bar_and_trend_charts(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-16 09:00:00', 'Asia/Makassar'));
+        try {
+            $user = User::factory()->create(['role' => 'Pegawai']);
+            AttendanceLog::create([
+                'user_id' => $user->id,
+                'date' => '2026-12-10',
+                'check_in' => '07:20:00',
+                'check_out' => '16:05:00',
+                'status' => 'Hadir',
+            ]);
+            DailyAgenda::create([
+                'user_id' => $user->id,
+                'date' => '2026-12-10',
+                'activity_plan' => 'Agenda A',
+                'activity_realization' => 'Selesai',
+                'submitted_at' => '2026-12-10 08:00:00',
+                'realization_submitted_at' => '2026-12-10 16:15:00',
+                'status' => 'Submitted',
+            ]);
+
+            $response = $this->actingAs($user)->get(route('performance.daily', ['month' => '2026-12']));
+            $response->assertOk();
+            $response->assertSee('Grafik Batang Skor Harian');
+            $response->assertSee('Tren Akumulasi Berjalan');
+            $response->assertSee('height: 150px', false);
+            $response->assertSee('sipegaTrendArea', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pegawai_dashboard_and_navbar_render_profile_photo_and_mini_chart(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-16 09:00:00', 'Asia/Makassar'));
+        try {
+            $user = User::factory()->create([
+                'role' => 'Pegawai',
+                'name' => 'Sutono, S.Kom.',
+                'profile_photo_path' => 'profile-photos/sutono.jpg',
+            ]);
+
+            AttendanceLog::create([
+                'user_id' => $user->id,
+                'date' => '2026-12-10',
+                'check_in' => '07:20:00',
+                'check_out' => '16:05:00',
+                'status' => 'Hadir',
+            ]);
+
+            $this->assertStringContainsString('storage/profile-photos/sutono.jpg', (string) $user->profile_photo_url);
+
+            $userWithAdminPhoto = User::factory()->create([
+                'role' => 'Pegawai',
+                'photo' => 'photos/admin-upload.png',
+            ]);
+            $this->assertStringContainsString('storage/photos/admin-upload.png', (string) $userWithAdminPhoto->profile_photo_url);
+
+            $response = $this->actingAs($user)->get(route('dashboard'));
+            $response->assertOk();
+            $response->assertSee('storage/profile-photos/sutono.jpg', false);
+            $response->assertSee('Ubah Foto Profil');
+            $response->assertSee('height: 120px', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

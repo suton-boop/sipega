@@ -1,8 +1,31 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-sipega-navy leading-tight font-sans tracking-wide">
-            {{ __('Halo Pegawai, ') }} <span class="text-sipega-orange">{{ $user->name }}</span> 👋
-        </h2>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <a href="{{ route('profile.edit') }}" class="relative group shrink-0" title="Klik untuk ubah foto profil">
+                    @if($user->profile_photo_url)
+                        <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}" style="width: 52px; height: 52px; border-radius: 9999px; object-fit: cover; border: 2px solid #0f1e38; box-shadow: 0 4px 12px rgba(15,30,56,0.16);" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div style="display: none; width: 52px; height: 52px; border-radius: 9999px; background: linear-gradient(135deg, #0f1e38, #1d4ed8); color: #fff; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; border: 2px solid #ffffff; box-shadow: 0 4px 12px rgba(15,30,56,0.16);">{{ $user->initials }}</div>
+                    @else
+                        <div style="width: 52px; height: 52px; border-radius: 9999px; background: linear-gradient(135deg, #0f1e38, #1d4ed8); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; border: 2px solid #ffffff; box-shadow: 0 4px 12px rgba(15,30,56,0.16);">
+                            {{ $user->initials }}
+                        </div>
+                    @endif
+                </a>
+                <div>
+                    <h2 class="font-semibold text-xl text-sipega-navy leading-tight font-sans tracking-wide">
+                        {{ __('Halo Pegawai, ') }} <span class="text-sipega-orange">{{ $user->name }}</span> 👋
+                    </h2>
+                    <p class="text-xs text-gray-500 font-medium mt-0.5">
+                        {{ $user->position ?? 'Pegawai BPMP Kaltim' }}@if($user->nip) &bull; NIP {{ $user->nip }}@endif
+                    </p>
+                </div>
+            </div>
+            <a href="{{ route('profile.edit') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-sipega-navy text-sipega-navy hover:text-white rounded-xl text-[11px] font-black transition self-start sm:self-auto">
+                <span>📷</span>
+                <span>{{ $user->profile_photo_url ? 'Ubah Foto Profil' : 'Pasang Foto Profil' }}</span>
+            </a>
+        </div>
     </x-slot>
 
     <div class="py-12">
@@ -52,9 +75,23 @@
 
                             <!-- Middle: Details & Breakdown -->
                             <div class="flex-grow text-center md:text-left">
-                                <div class="inline-flex items-center gap-2 {{ $colorClasses['light'] }} {{ $colorClasses['text'] }} px-4 py-2 rounded-full border {{ $colorClasses['border'] }} mb-4">
-                                     <span class="text-lg">{{ $icon }}</span>
-                                     <span class="text-xs font-black uppercase tracking-widest">{{ $perfColor }}: {{ $label }}</span>
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                    <div class="inline-flex items-center gap-2 {{ $colorClasses['light'] }} {{ $colorClasses['text'] }} px-4 py-2 rounded-full border {{ $colorClasses['border'] }} self-center md:self-auto">
+                                         <span class="text-lg">{{ $icon }}</span>
+                                         <span class="text-xs font-black uppercase tracking-widest">{{ $perfColor }}: {{ $label }}</span>
+                                    </div>
+                                    <a href="{{ route('profile.edit') }}" class="inline-flex items-center gap-2.5 self-center sm:self-auto bg-slate-50 hover:bg-slate-100 border border-gray-200/80 px-3 py-1.5 rounded-2xl transition">
+                                        @if($user->profile_photo_url)
+                                            <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}" style="width: 34px; height: 34px; border-radius: 10px; object-fit: cover;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                            <span style="display: none; width: 34px; height: 34px; border-radius: 10px; background: #0f1e38; color: #fff; align-items: center; justify-content: center; font-weight: 900; font-size: 12px;">{{ $user->initials }}</span>
+                                        @else
+                                            <span style="width: 34px; height: 34px; border-radius: 10px; background: #0f1e38; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px;">{{ $user->initials }}</span>
+                                        @endif
+                                        <div class="text-left leading-tight">
+                                            <span class="block text-[11px] font-black text-sipega-navy">{{ $user->name }}</span>
+                                            <span class="block text-[9px] font-bold text-gray-400">{{ $user->gugus_mutu ?? ($user->position ?? 'Profil Pegawai') }}</span>
+                                        </div>
+                                    </a>
                                 </div>
                                 <h3 class="text-3xl font-black text-sipega-navy mb-6 leading-tight">Analisis Performa<br><span class="text-gray-400 text-lg font-bold italic tracking-normal">Berdasarkan SIPEGA Weighted Point System</span></h3>
 
@@ -213,20 +250,22 @@
                     </div>
 
                     @if(!empty($miniChartDays))
-                        <div class="flex items-end gap-2 h-28 bg-slate-50/70 rounded-2xl p-3 border border-gray-100 overflow-x-auto">
+                        <div class="flex items-end gap-2 bg-slate-50/70 rounded-2xl p-3 border border-gray-100 overflow-x-auto" style="height: 120px;">
                             @foreach($miniChartDays as $cd)
                                 @php
-                                    $mClr = match($cd['daily_color']) {
-                                        'Biru' => 'bg-blue-600',
-                                        'Hijau' => 'bg-emerald-500',
-                                        'Kuning' => 'bg-amber-400',
-                                        default => 'bg-rose-500',
+                                    $miniScore = max(0, min(100, (float) $cd['daily_score']));
+                                    $miniPx = (int) round((max(8, $miniScore) / 100) * 68);
+                                    $mHex = match($cd['daily_color']) {
+                                        'Biru' => '#2563eb',
+                                        'Hijau' => '#10b981',
+                                        'Kuning' => '#f59e0b',
+                                        default => '#ef4444',
                                     };
                                 @endphp
-                                <div class="flex flex-col items-center min-w-[28px] flex-1 h-full justify-end" title="{{ $cd['date_label'] }}: {{ $cd['daily_score'] }} ({{ $cd['note'] }})">
-                                    <span class="text-[9px] font-black text-gray-600 mb-1">{{ number_format($cd['daily_score'], 0) }}</span>
-                                    <div class="w-full max-w-[22px] rounded-t-md {{ $mClr }}" style="height: {{ max(8, min(100, $cd['daily_score'])) }}%;"></div>
-                                    <span class="text-[9px] font-bold text-gray-400 mt-1">{{ \Carbon\Carbon::parse($cd['date'])->format('d') }}</span>
+                                <div class="flex flex-col items-center flex-1 justify-end" style="min-width: 28px; height: 100%;" title="{{ $cd['date_label'] }}: {{ $cd['daily_score'] }} ({{ $cd['note'] }})">
+                                    <span style="font-size: 9px; font-weight: 800; color: #475569; margin-bottom: 3px; line-height: 1;">{{ number_format($cd['daily_score'], 0) }}</span>
+                                    <div style="width: 20px; height: {{ $miniPx }}px; background: {{ $mHex }}; border-radius: 5px 5px 2px 2px;"></div>
+                                    <span style="font-size: 9px; font-weight: 700; color: #94a3b8; margin-top: 4px; line-height: 1;">{{ \Carbon\Carbon::parse($cd['date'])->format('d') }}</span>
                                 </div>
                             @endforeach
                         </div>

@@ -251,8 +251,8 @@
                                 <td class="py-4 px-6">
                                     <div class="flex items-center gap-3.5">
                                         <div class="relative shrink-0">
-                                            @if($emp->profile_photo_path)
-                                                <img src="{{ asset('storage/' . $emp->profile_photo_path) }}" class="w-11 h-11 rounded-2xl object-cover shadow border border-gray-200">
+                                            @if($emp->profile_photo_url)
+                                                <img src="{{ $emp->profile_photo_url }}" class="w-11 h-11 rounded-2xl object-cover shadow border border-gray-200">
                                             @else
                                                 <div class="w-11 h-11 rounded-2xl bg-sipega-navy text-white flex items-center justify-center font-black text-sm shadow">
                                                     {{ substr($emp->name, 0, 1) }}

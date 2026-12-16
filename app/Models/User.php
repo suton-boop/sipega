@@ -288,6 +288,40 @@ class User extends Authenticatable
         return $this->drive_folder_link ?: ($this->attributes['drive_folder_url'] ?? null);
     }
 
+    /**
+     * URL foto profil terpadu (mendukung profile_photo_path maupun photo dari admin).
+     */
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        $raw = trim((string) ($this->profile_photo_path ?: $this->photo ?: ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+            return $raw;
+        }
+
+        $clean = ltrim($raw, '/');
+        if (str_starts_with($clean, 'storage/')) {
+            $clean = substr($clean, 8);
+        }
+
+        return asset('storage/' . $clean);
+    }
+
+    /**
+     * Inisial nama pegawai (maks. 2 huruf) untuk avatar fallback.
+     */
+    public function getInitialsAttribute(): string
+    {
+        $parts = preg_split('/\s+/', trim((string) ($this->name ?? 'User')));
+        $first = mb_substr($parts[0] ?? 'U', 0, 1);
+        $second = mb_substr($parts[1] ?? '', 0, 1);
+
+        return strtoupper($first . $second);
+    }
+
     public function leaveRequests()
     {
         return $this->hasMany(LeaveRequest::class);

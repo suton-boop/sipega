@@ -26,7 +26,11 @@
                             </div>
                             
                             <div class="w-24 h-24 rounded-full bg-{{ strtolower($user->performance_color) }}-100 mx-auto mb-6 flex items-center justify-center border-4 border-white shadow-lg overflow-hidden">
-                                <span class="text-3xl font-black text-{{ strtolower($user->performance_color) }}-700">{{ substr($user->name, 0, 1) }}</span>
+                                @if($user->profile_photo_url)
+                                    <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                                @else
+                                    <span class="text-3xl font-black text-{{ strtolower($user->performance_color) }}-700">{{ $user->initials }}</span>
+                                @endif
                             </div>
 
                             <h4 class="text-xl font-black mb-1 leading-tight">{{ $user->name }}</h4>
