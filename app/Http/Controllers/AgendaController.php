@@ -724,10 +724,9 @@ class AgendaController extends Controller
         if (!$forMutation) {
             $canEvaluate = $user->isPimpinanOrAdmin()
                 || $user->isOperatorKepegawaian()
-                || in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM', 'Kepegawaian', 'Operator'])
-                || $user->hasRole('Ketua GM');
+                || in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Ketua GM', 'Kepegawaian', 'Operator']);
             try {
-                if ($user->hasPermissionTo('evaluate_agenda') || $user->hasPermissionTo('view_reports')) {
+                if ($user->hasRole('Ketua GM') || $user->hasPermissionTo('evaluate_agenda') || $user->hasPermissionTo('view_reports')) {
                     $canEvaluate = true;
                 }
             } catch (\Throwable $e) {}

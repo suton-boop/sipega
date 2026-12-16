@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DailyAgenda;
+use App\Models\DailyAgendaItem;
 use App\Models\LeaveRequest;
 use App\Models\TravelReport;
 use App\Models\User;
@@ -150,5 +151,39 @@ class EmployeeSignatureTest extends TestCase
         ]));
         $pdfRes->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('content-type'));
+    }
+
+    public function test_activity_evidence_pdf_replaces_verification_badge_with_qr_code(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'Pegawai',
+            'nip' => '199001012020121010',
+        ]);
+
+        $agenda = DailyAgenda::create([
+            'user_id' => $user->id,
+            'date' => '2026-12-16',
+            'activity_plan' => 'Rencana Uji QR',
+            'status' => 'Submitted',
+        ]);
+
+        $item = DailyAgendaItem::create([
+            'daily_agenda_id' => $agenda->id,
+            'plan_description' => 'Penyusunan Bukti Dukung QR',
+            'status' => 'completed',
+        ]);
+
+        $html = view('pdf.activity_evidence', [
+            'item' => $item,
+            'user' => $user,
+            'date' => '2026-12-16',
+            'photoBase64s' => [],
+            'photoBase64' => null,
+            'attachments' => collect(),
+        ])->render();
+
+        $this->assertStringContainsString('data:image/svg+xml;base64,', $html);
+        $this->assertStringContainsString('SCAN HERE', $html);
+        $this->assertStringNotContainsString('VERIFIKASI SISTEM ELEKTRONIK SIPEGA', $html);
     }
 }

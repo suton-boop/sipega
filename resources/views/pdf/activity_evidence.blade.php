@@ -166,18 +166,6 @@
             color: #475569;
             margin: 2px 0 0;
         }
-        .verification-badge {
-            display: inline-block;
-            border: 1.5px solid #059669;
-            background-color: #ecfdf5;
-            color: #065f46;
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-size: 8pt;
-            font-weight: bold;
-            text-align: left;
-            line-height: 1.35;
-        }
         .page-footer {
             position: fixed;
             bottom: 0;
@@ -344,16 +332,22 @@
         </table>
     @endif
 
-    <!-- TANDA TANGAN & PENGESAHAN ELEKTRONIK -->
+    <!-- TANDA TANGAN & QR VERIFIKASI ELEKTRONIK -->
     <table class="footer-table">
         <tr>
-            <td style="padding-right: 15px;">
-                <div class="verification-badge">
-                    <strong style="color: #047857;">VERIFIKASI SISTEM ELEKTRONIK SIPEGA</strong><br>
-                    <span>ID Berkas: <code>BKT-{{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}</code></span><br>
-                    <span>Waktu Cetak: {{ \Carbon\Carbon::now('Asia/Makassar')->format('d/m/Y H:i:s') }} WITA</span><br>
-                    <span>Integritas Dokumen: Otentik & Terdaftar di Cloud Storage BPMP</span>
-                </div>
+            <td style="padding-right: 15px; vertical-align: middle;">
+                @php
+                    $qrEvidenceUrl = route('agenda.item.view_pdf', $item->id);
+                    $qrEvidenceDataUri = \App\Support\LetterPdfAssets::makeQrDataUri($qrEvidenceUrl, 86);
+                @endphp
+                @if(!empty($qrEvidenceDataUri))
+                    <div style="display: inline-block; width: 64pt; background-color: #0f172a; border-radius: 5pt; padding: 3pt; text-align: center;">
+                        <div style="background-color: #ffffff; border-radius: 3pt; padding: 3pt;">
+                            <img src="{{ $qrEvidenceDataUri }}" style="width: 58pt; height: 58pt; display: block;" alt="QR Verifikasi Bukti e-Kinerja">
+                        </div>
+                        <div style="color: #ffffff; font-family: Arial, Helvetica, sans-serif; font-size: 6.5pt; font-weight: bold; letter-spacing: 0.3px; padding: 2.5pt 0 1pt 0; line-height: 1;">SCAN HERE</div>
+                    </div>
+                @endif
             </td>
             <td>
                 <div class="sig-box">
