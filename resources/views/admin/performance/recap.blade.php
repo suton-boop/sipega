@@ -176,7 +176,7 @@
                             📋 Raport Kinerja Seluruh Pegawai
                         </h3>
                         <p class="text-xs text-gray-400 font-medium">
-                            Skor dihitung otomatis berdasarkan kombinasi Kehadiran (40%), Agenda Harian (30%), dan Penugasan/Laporan (30%).
+                            Skor dihitung otomatis berdasarkan Kehadiran (40%), Agenda Harian (30%), Penugasan/DL/Rapat (30%), serta Kredit Beban Kerja (maks. +5 poin untuk DL, Rapat, Piket, dan Agenda padat).
                         </p>
                     </div>
                     <span class="text-xs font-bold text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-200 shadow-sm">

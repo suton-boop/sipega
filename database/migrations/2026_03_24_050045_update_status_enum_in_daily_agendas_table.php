@@ -13,7 +13,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("ALTER TABLE daily_agendas MODIFY COLUMN status ENUM('Draft', 'Submitted', 'Late', 'Verified', 'Revised') DEFAULT 'Draft'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE daily_agendas MODIFY COLUMN status ENUM('Draft', 'Submitted', 'Late', 'Verified', 'Revised') DEFAULT 'Draft'");
+        } else {
+            Schema::table('daily_agendas', function (Blueprint $table) {
+                $table->string('status', 30)->default('Draft')->change();
+            });
+        }
     }
 
     /**
@@ -21,6 +27,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement("ALTER TABLE daily_agendas MODIFY COLUMN status ENUM('Draft', 'Submitted', 'Late') DEFAULT 'Draft'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE daily_agendas MODIFY COLUMN status ENUM('Draft', 'Submitted', 'Late') DEFAULT 'Draft'");
+        }
     }
 };

@@ -73,6 +73,14 @@
                                         <p class="text-xl font-black text-sipega-navy">{{ $breakdown['task'] }}<span class="text-[10px] text-gray-300">/30</span></p>
                                     </div>
                                 </div>
+                                @php $wlSummary = $perfData['workload'] ?? []; @endphp
+                                @if(!empty($wlSummary) && (($wlSummary['dl_days'] ?? 0) > 0 || ($wlSummary['meetings_attended'] ?? 0) > 0 || ($wlSummary['applied_bonus'] ?? 0) > 0))
+                                    <div class="mt-3 flex flex-wrap items-center justify-center md:justify-start gap-2 text-[10px] font-bold text-slate-600">
+                                        <span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">🚗 DL: {{ $wlSummary['dl_days'] ?? 0 }} hari</span>
+                                        <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">📅 Rapat: {{ $wlSummary['meetings_attended'] ?? 0 }}x</span>
+                                        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">⚖️ Kredit Beban Kerja: +{{ number_format($wlSummary['applied_bonus'] ?? 0, 1) }}</span>
+                                    </div>
+                                @endif
                                 <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
                                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Update Terakhir: {{ now('Asia/Makassar')->format('d/m/Y H:i') }} WITA</p>
                                     <a href="{{ route('performance.daily') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-sipega-navy hover:bg-sipega-orange text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition">
@@ -133,21 +141,30 @@
                             </p>
                         </div>
 
-                        <div class="p-4 rounded-2xl border {{ $agendaDoneToday ? 'bg-emerald-50/70 border-emerald-200' : ($agendaPlanOnlyToday ? 'bg-amber-50/70 border-amber-200' : 'bg-rose-50/70 border-rose-200') }}">
+                        @php
+                            $isDlToday = !empty($todayPerf['is_dl']);
+                            $isExcusedToday = !empty($todayPerf['is_excused']);
+                            $agendaProtected = $agendaDoneToday || $isDlToday || $isExcusedToday;
+                        @endphp
+                        <div class="p-4 rounded-2xl border {{ $agendaProtected ? 'bg-emerald-50/70 border-emerald-200' : ($agendaPlanOnlyToday ? 'bg-amber-50/70 border-amber-200' : 'bg-rose-50/70 border-rose-200') }}">
                             <div class="flex items-center justify-between">
                                 <span class="text-[10px] font-black uppercase text-gray-500">2. Agenda Harian</span>
-                                <span class="text-xs font-black {{ $agendaDoneToday ? 'text-emerald-700' : ($agendaPlanOnlyToday ? 'text-amber-700' : 'text-rose-700') }}">{{ $todayBreakdown['agenda'] }}/30</span>
+                                <span class="text-xs font-black {{ $agendaProtected ? 'text-emerald-700' : ($agendaPlanOnlyToday ? 'text-amber-700' : 'text-rose-700') }}">{{ $todayBreakdown['agenda'] }}/30</span>
                             </div>
                             <p class="text-xs font-bold text-sipega-navy mt-1.5">
                                 @if($agendaDoneToday)
                                     ✓ Rencana &amp; realisasi sudah dikirim
+                                @elseif($isDlToday)
+                                    🚗 Dinas Luar aktif — komponen agenda terlindungi
+                                @elseif($isExcusedToday)
+                                    📋 Cuti / Izin resmi — tidak wajib isi agenda
                                 @elseif($agendaPlanOnlyToday)
                                     ⏳ Baru rencana — kirim realisasi sore ini
                                 @else
                                     ⚠️ Belum mengisi agenda hari ini
                                 @endif
                             </p>
-                            @if(!$agendaDoneToday)
+                            @if(!$agendaDoneToday && !$isDlToday && !$isExcusedToday)
                                 <a href="{{ route('agenda.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
                                     Lengkapi Agenda Sekarang &rarr;
                                 </a>
@@ -156,16 +173,26 @@
 
                         <div class="p-4 rounded-2xl border {{ $todayBreakdown['task'] >= 30 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200' }}">
                             <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-black uppercase text-gray-500">3. Penugasan / ST</span>
+                                <span class="text-[10px] font-black uppercase text-gray-500">3. Penugasan / DL / Rapat</span>
                                 <span class="text-xs font-black {{ $todayBreakdown['task'] >= 30 ? 'text-emerald-700' : 'text-rose-700' }}">{{ $todayBreakdown['task'] }}/30</span>
                             </div>
                             <p class="text-xs font-bold text-sipega-navy mt-1.5">
-                                {{ $todayBreakdown['task'] >= 30 ? '✓ Penugasan / laporan aman' : '⚠️ Ada laporan tugas yang belum dikirim' }}
+                                @if($todayBreakdown['task'] >= 30)
+                                    ✓ {{ $todayPerf['task_note'] ?? 'Penugasan / laporan aman' }}
+                                @else
+                                    ⚠️ {{ $todayPerf['task_note'] ?? 'Ada kewajiban penugasan / rapat yang belum terpenuhi' }}
+                                @endif
                             </p>
                             @if($todayBreakdown['task'] < 30)
-                                <a href="{{ route('travel-reports.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
-                                    Kirim Laporan Perjadin &rarr;
-                                </a>
+                                @if(($todayPerf['task_issue_type'] ?? null) === 'meeting')
+                                    <a href="{{ route('attendance.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
+                                        Buka Presensi Rapat &rarr;
+                                    </a>
+                                @else
+                                    <a href="{{ route('travel-reports.index') }}" class="inline-block mt-2 text-[10px] font-black text-sipega-orange hover:underline">
+                                        Kirim Laporan Perjadin &rarr;
+                                    </a>
+                                @endif
                             @endif
                         </div>
                     </div>

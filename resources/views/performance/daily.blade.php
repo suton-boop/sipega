@@ -39,6 +39,7 @@
             <!-- Ringkasan Periode -->
             @php
                 $sum = $timeline['summary'];
+                $wl = $sum['workload'] ?? ['dl_days' => 0, 'meetings_attended' => 0, 'piket_days' => 0, 'dense_agenda_days' => 0, 'alpa_days' => 0, 'applied_bonus' => 0];
                 $badgeCls = match($sum['color']) {
                     'Biru' => 'bg-blue-600 text-white',
                     'Hijau' => 'bg-emerald-600 text-white',
@@ -50,6 +51,9 @@
                 <div class="bg-sipega-navy text-white p-5 rounded-2xl shadow-md">
                     <p class="text-[10px] font-black uppercase text-sipega-orange">Skor Akumulasi</p>
                     <p class="text-3xl font-black mt-1">{{ number_format($sum['score'], 1) }}</p>
+                    @if(($sum['workload_bonus'] ?? 0) > 0)
+                        <p class="text-[10px] text-blue-200 font-bold mt-0.5">Dasar {{ number_format($sum['base_score'] ?? $sum['score'], 1) }} + Beban Kerja {{ number_format($sum['workload_bonus'], 1) }} (maks 100)</p>
+                    @endif
                     <span class="inline-block mt-2 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase {{ $badgeCls }}">{{ $sum['color'] }} &bull; {{ $sum['predicate'] }}</span>
                 </div>
                 <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
@@ -67,6 +71,20 @@
                 <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
                     <p class="text-[10px] font-black uppercase text-gray-400">Hari Kerja Terhitung</p>
                     <p class="text-2xl font-black text-emerald-600 mt-1">{{ $sum['evaluated_days'] ?? count($timeline['days']) }} <span class="text-xs text-gray-400">Hari</span></p>
+                </div>
+            </div>
+
+            <!-- Panel Transparansi Keadilan & Beban Kerja -->
+            <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-sipega-orange">Indikator Beban Kerja &amp; Keadilan Periode Ini</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Pegawai dengan penugasan DL, rapat, piket, atau agenda padat memperoleh kredit penyeimbang hingga +5,0 poin (selama kehadiran terjaga).</p>
+                </div>
+                <div class="flex flex-wrap gap-2 text-[11px] font-black">
+                    <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-100">🚗 DL Terpenuhi: {{ $wl['dl_days'] ?? 0 }} hari</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-100">📅 Rapat Dihadiri: {{ $wl['meetings_attended'] ?? 0 }}x</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100">🛡️ Piket / Agenda Padat: {{ ($wl['piket_days'] ?? 0) + ($wl['dense_agenda_days'] ?? 0) }} hari</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-100">⚖️ Kredit Beban Kerja: +{{ number_format($wl['applied_bonus'] ?? 0, 1) }}</span>
                 </div>
             </div>
 
