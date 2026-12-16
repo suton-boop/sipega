@@ -157,7 +157,7 @@
                                 @php
                                     $sigImg = null;
                                     if ($report->signature_image) {
-                                        if (file_exists(public_path('storage/' . $report->signature_image))) {
+                                        if (file_exists(storage_path('app/public/' . $report->signature_image)) || file_exists(public_path('storage/' . $report->signature_image))) {
                                             $sigImg = asset('storage/' . $report->signature_image);
                                         } elseif (file_exists(public_path($report->signature_image))) {
                                             $sigImg = asset($report->signature_image);

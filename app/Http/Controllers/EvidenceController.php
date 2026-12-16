@@ -141,11 +141,15 @@ class EvidenceController extends Controller
             return back()->with('error', 'Data agenda tidak ditemukan untuk tanggal tersebut.');
         }
 
+        $useSignature = $request->boolean('use_signature', true);
+        $signatureBase64 = $useSignature ? $user->getSignatureDataUri() : null;
+
         $pdf = Pdf::loadView('pdf.daily_report', [
             'agenda' => $agenda,
             'user' => $user,
             'date' => Carbon::parse($date)->translatedFormat('l, d F Y'),
-            'print_time' => $now->format('d/m/Y H:i:s')
+            'print_time' => $now->format('d/m/Y H:i:s'),
+            'signatureBase64' => $signatureBase64,
         ]);
 
         return $pdf->setPaper('a4', 'portrait')->download('LAPORAN_HARIAN_' . $user->name . '_' . $date . '.pdf');

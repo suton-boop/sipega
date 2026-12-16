@@ -199,6 +199,27 @@
                                     </select>
                                 </div>
                             </div>
+
+                            @php $sigPreviewUser = $targetUser->signature_url ? $targetUser : auth()->user(); @endphp
+                            <div class="pt-2 border-t border-gray-100">
+                                @if($sigPreviewUser && $sigPreviewUser->signature_url)
+                                    <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                                            <input type="checkbox" name="use_profile_signature" value="1" {{ old('use_profile_signature', '1') ? 'checked' : '' }} class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                            <div>
+                                                <span class="text-xs font-black text-emerald-900 block">Pakai Tanda Tangan Pemohon dari Profil</span>
+                                                <span class="text-[11px] text-emerald-700 font-medium">Centang agar TTD otomatis tersemat pada Formulir Cuti PDF/Cetak.</span>
+                                            </div>
+                                        </label>
+                                        <img src="{{ $sigPreviewUser->signature_url }}" alt="TTD Pemohon" class="h-11 max-w-[130px] object-contain bg-white border border-emerald-200 rounded-lg p-1 shrink-0">
+                                    </div>
+                                @else
+                                    <div class="p-3 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between gap-2 text-xs">
+                                        <span class="text-gray-600">Ingin menyematkan tanda tangan otomatis di formulir cuti?</span>
+                                        <a href="{{ route('profile.edit') }}" class="font-black text-sipega-navy hover:text-sipega-orange underline shrink-0">Upload TTD di Profil &rarr;</a>
+                                    </div>
+                                @endif
+                            </div>
                         </div>
 
                         <!-- Submit Button -->

@@ -7,10 +7,23 @@
                 </h2>
                 <p class="text-[10px] font-black text-sipega-orange uppercase tracking-[0.3em] mt-1">SIPEGA SKP-READY &bull; REKAPITULASI DOKUMENTASI</p>
             </div>
-            <div class="flex gap-2">
-                <a href="{{ route('evidence.download', ['date' => $date]) }}" class="bg-red-600 hover:bg-black text-white font-black py-3 px-8 rounded-2xl shadow-xl transition-all hover:-translate-y-1 flex items-center gap-2 uppercase text-[10px] tracking-widest">
-                    <span>🖨️</span> Cetak Laporan Realisasi
-                </a>
+            <div class="flex flex-wrap items-center gap-3">
+                <form action="{{ route('evidence.download') }}" method="GET" class="flex flex-wrap items-center gap-3">
+                    <input type="hidden" name="date" value="{{ $date }}">
+                    @if($user->signature_url)
+                        <label class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-sipega-navy cursor-pointer shadow-sm">
+                            <input type="checkbox" name="use_signature" value="1" checked class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+                            <span>Pakai TTD Profil</span>
+                        </label>
+                    @else
+                        <a href="{{ route('profile.edit') }}" class="text-[11px] font-bold text-gray-500 hover:text-sipega-orange underline">
+                            Upload TTD di Profil
+                        </a>
+                    @endif
+                    <button type="submit" class="bg-red-600 hover:bg-black text-white font-black py-3 px-8 rounded-2xl shadow-xl transition-all hover:-translate-y-1 flex items-center gap-2 uppercase text-[10px] tracking-widest">
+                        <span>🖨️</span> Cetak Laporan Realisasi
+                    </button>
+                </form>
             </div>
         </div>
     </x-slot>

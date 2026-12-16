@@ -32,6 +32,7 @@ class User extends Authenticatable
         'is_active',
         'photo',
         'profile_photo_path',
+        'signature_path',
         'drive_folder_link',
         'status_kepegawaian',
         'unit_kerja',
@@ -320,6 +321,103 @@ class User extends Authenticatable
         $second = mb_substr($parts[1] ?? '', 0, 1);
 
         return strtoupper($first . $second);
+    }
+
+    /**
+     * URL tanda tangan digital pegawai (jika sudah diunggah di menu Profil).
+     */
+    public function getSignatureUrlAttribute(): ?string
+    {
+        $raw = trim((string) ($this->signature_path ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+            return $raw;
+        }
+
+        $clean = ltrim($raw, '/');
+        if (str_starts_with($clean, 'storage/')) {
+            $clean = substr($clean, 8);
+        }
+
+        return asset('storage/' . $clean);
+    }
+
+    /**
+     * Hasilkan Data URI base64 untuk berkas gambar tanda tangan agar aman dirender di PDF/Word.
+     */
+    public static function imagePathToDataUri(?string $relativePath): ?string
+    {
+        $raw = trim((string) ($relativePath ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        $clean = ltrim($raw, '/');
+        if (str_starts_with($clean, 'storage/')) {
+            $clean = substr($clean, 8);
+        }
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $candidates = array_filter([
+            $disk->exists($clean) ? $disk->path($clean) : null,
+            storage_path('app/public/' . $clean),
+            public_path('storage/' . $clean),
+            public_path($clean),
+        ]);
+
+        foreach ($candidates as $fullPath) {
+            if ($fullPath && is_file($fullPath) && is_readable($fullPath)) {
+                $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION) ?: 'png');
+                $mime = match ($ext) {
+                    'jpg', 'jpeg' => 'jpeg',
+                    'webp' => 'webp',
+                    default => 'png',
+                };
+                $data = @file_get_contents($fullPath);
+                if ($data !== false) {
+                    return 'data:image/' . $mime . ';base64,' . base64_encode($data);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function getSignatureDataUri(): ?string
+    {
+        return self::imagePathToDataUri($this->signature_path);
+    }
+
+    /**
+     * Salin berkas TTD profil pegawai ke folder dokumen tujuan agar aman jika TTD profil diubah kemudian.
+     */
+    public function copyProfileSignatureTo(string $targetDir, string $prefix = 'sig'): ?string
+    {
+        $raw = trim((string) ($this->signature_path ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        $clean = ltrim($raw, '/');
+        if (str_starts_with($clean, 'storage/')) {
+            $clean = substr($clean, 8);
+        }
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        if ($disk->exists($clean)) {
+            $ext = strtolower(pathinfo($clean, PATHINFO_EXTENSION) ?: 'png');
+            $dest = trim($targetDir, '/') . '/' . $prefix . '_' . $this->id . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            if ($disk->copy($clean, $dest)) {
+                return $dest;
+            }
+
+            return $clean;
+        }
+
+        return null;
     }
 
     public function leaveRequests()

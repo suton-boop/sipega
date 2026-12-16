@@ -306,8 +306,21 @@
                             <input type="date" name="signed_date" value="{{ old('signed_date', $report->signed_date ? $report->signed_date->format('Y-m-d') : '') }}" class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange p-3">
                         </div>
 
-                        <div class="md:col-span-2">
-                            <label class="block text-[11px] font-black uppercase text-gray-500 mb-1.5">Ganti Gambar Tanda Tangan</label>
+                        <div class="md:col-span-2 space-y-3">
+                            <label class="block text-[11px] font-black uppercase text-gray-500">Tanda Tangan Pegawai</label>
+                            @if($user->signature_url)
+                                <div class="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                                        <input type="checkbox" name="use_profile_signature" value="1" {{ old('use_profile_signature', empty($report->signature_image) ? '1' : '') ? 'checked' : '' }} class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                        <div>
+                                            <span class="text-xs font-black text-emerald-900 block">Pakai Tanda Tangan dari Profil</span>
+                                            <span class="text-[11px] text-emerald-700 font-medium">Centang untuk memakai TTD yang tersimpan di menu Profil Anda.</span>
+                                        </div>
+                                    </label>
+                                    <img src="{{ $user->signature_url }}" alt="TTD Profil" class="h-12 max-w-[140px] object-contain bg-white border border-emerald-200 rounded-xl p-1 shrink-0">
+                                </div>
+                            @endif
+
                             @php
                                 $sigUrl = null;
                                 if ($report->signature_image) {
@@ -319,7 +332,7 @@
                                 }
                             @endphp
                             @if($sigUrl)
-                            <div class="flex items-center gap-4 mb-3 p-3 bg-gray-50 rounded-2xl border border-gray-200">
+                            <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-2xl border border-gray-200">
                                 <img src="{{ $sigUrl }}" class="h-14 border border-gray-300 rounded p-1 bg-white">
                                 <label class="flex items-center gap-2 text-xs text-red-600 font-bold cursor-pointer">
                                     <input type="checkbox" name="remove_signature" value="1" class="rounded text-red-600 focus:ring-red-500">

@@ -113,10 +113,12 @@ class TravelReportController extends Controller
 
         $user = auth()->user();
 
-        // 1. Upload Tanda Tangan jika ada
+        // 1. Upload Tanda Tangan jika ada, atau gunakan TTD dari Profil jika checkbox dicentang
         $signaturePath = null;
         if ($request->hasFile('signature_image')) {
             $signaturePath = $request->file('signature_image')->store('travel_reports/signatures', 'public');
+        } elseif ($request->boolean('use_profile_signature') && $user->signature_path) {
+            $signaturePath = $user->copyProfileSignatureTo('travel_reports/signatures', 'tr_sig');
         } elseif ($request->filled('existing_signature_image')) {
             $signaturePath = $request->existing_signature_image;
         }
@@ -270,12 +272,14 @@ class TravelReportController extends Controller
             'photos.*' => 'nullable|image|max:10240',
         ]);
 
-        // Update signature jika ada file baru
+        // Update signature jika ada file baru atau pakai TTD profil
         $signaturePath = $report->signature_image;
         if ($request->hasFile('signature_image')) {
             $signaturePath = $request->file('signature_image')->store('travel_reports/signatures', 'public');
         } elseif ($request->filled('remove_signature') && $request->remove_signature == '1') {
             $signaturePath = null;
+        } elseif ($request->boolean('use_profile_signature') && $user->signature_path) {
+            $signaturePath = $user->copyProfileSignatureTo('travel_reports/signatures', 'tr_sig') ?: $signaturePath;
         }
 
         // Manajemen Foto
@@ -387,18 +391,7 @@ class TravelReportController extends Controller
         $report = TravelReport::with(['user', 'letter'])->findOrFail($id);
 
         // Siapkan gambar dalam format Base64 agar Word dapat menampilkan offline tanpa broken image
-        $signatureBase64 = null;
-        if (!empty($report->signature_image)) {
-            $sigPath = public_path('storage/' . $report->signature_image);
-            if (!file_exists($sigPath)) {
-                $sigPath = public_path($report->signature_image);
-            }
-            if (file_exists($sigPath)) {
-                $type = pathinfo($sigPath, PATHINFO_EXTENSION);
-                $data = file_get_contents($sigPath);
-                $signatureBase64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
-            }
-        }
+        $signatureBase64 = User::imagePathToDataUri($report->signature_image);
 
         // Siapkan foto dokumentasi base64
         $docPhotos = [];

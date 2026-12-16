@@ -32,6 +32,34 @@
             <x-input-error class="mt-2" :messages="$errors->get('profile_photo')" />
         </div>
 
+        <!-- Upload Tanda Tangan Digital Pegawai -->
+        <div class="space-y-2 pt-2 border-t border-gray-100">
+            <x-input-label for="signature_image" :value="__('Tanda Tangan Digital Pegawai (TTD)')" />
+            <p class="text-xs text-gray-500">Unggah gambar tanda tangan (disarankan PNG latar transparan). TTD ini bisa langsung dipakai lewat centang checkbox di Laporan Perjadin, Pengajuan Cuti, dan Laporan SKP.</p>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4 py-2">
+                <div class="shrink-0">
+                    @if($user->signature_url)
+                        <div class="p-2 rounded-xl border border-gray-200 bg-slate-50 inline-flex flex-col items-center gap-1.5">
+                            <img id="profile_sig_preview" src="{{ $user->signature_url }}" alt="TTD {{ $user->name }}" style="height: 56px; max-width: 160px; object-fit: contain;">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 cursor-pointer">
+                                <input type="checkbox" name="remove_signature" value="1" class="rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+                                <span>Hapus TTD tersimpan</span>
+                            </label>
+                        </div>
+                    @else
+                        <div id="profile_sig_empty" class="h-16 px-4 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 text-xs font-medium">
+                            Belum ada TTD
+                        </div>
+                        <img id="profile_sig_preview" src="" alt="Preview TTD" style="display:none; height: 56px; max-width: 160px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 10px; padding: 4px; background: #fff;">
+                    @endif
+                </div>
+                <input id="signature_image" name="signature_image" type="file"
+                    onchange="if(this.files && this.files[0]){ const r=new FileReader(); r.onload=function(e){ const img=document.getElementById('profile_sig_preview'); const empty=document.getElementById('profile_sig_empty'); if(img){ img.src=e.target.result; img.style.display='block'; } if(empty){ empty.style.display='none'; } }; r.readAsDataURL(this.files[0]); }"
+                    class="block w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-sipega-navy file:text-white file:uppercase file:tracking-widest cursor-pointer" accept="image/png,image/jpeg,image/webp" />
+            </div>
+            <x-input-error class="mt-2" :messages="$errors->get('signature_image')" />
+        </div>
+
         <div>
             <x-input-label for="name" :value="__('Name')" />
             <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />

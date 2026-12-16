@@ -106,7 +106,13 @@
                 <td>
                     Samarinda, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}<br>
                     Pegawai Yang Bersangkutan<br>
-                    <div class="signature-space"></div>
+                    @if(!empty($signatureBase64))
+                        <div style="margin: 6px 0;">
+                            <img src="{{ $signatureBase64 }}" style="height: 55px; max-width: 160px;">
+                        </div>
+                    @else
+                        <div class="signature-space"></div>
+                    @endif
                     <strong>{{ $user->name }}</strong><br>
                     NIP. {{ $user->nip ?? '-' }}
                 </td>

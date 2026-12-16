@@ -223,7 +223,13 @@
             </tr>
             <tr>
                 <td colspan="2" style="text-align: left; padding: 6px; vertical-align: bottom;">
-                    Hormat saya,<br><br><br>
+                    Hormat saya,<br>
+                    @php $applicantSig = \App\Models\User::imagePathToDataUri($leave->signature_applicant); @endphp
+                    @if($applicantSig)
+                        <img src="{{ $applicantSig }}" style="height: 46px; max-width: 150px; display: block; margin: 4px 0;">
+                    @else
+                        <br><br><br>
+                    @endif
                     <strong>{{ $leave->employee_name }}</strong><br>
                     NIP {{ $leave->employee_nip }}
                 </td>

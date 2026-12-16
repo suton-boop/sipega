@@ -207,6 +207,14 @@ class LeaveController extends Controller
 
         $requestNumber = 'CUTI/' . date('Ymd') . '/' . str_pad(LeaveRequest::count() + 1, 4, '0', STR_PAD_LEFT);
 
+        $signatureApplicant = null;
+        if ($request->boolean('use_profile_signature')) {
+            $sigOwner = $user->signature_path ? $user : (auth()->user()?->signature_path ? auth()->user() : null);
+            if ($sigOwner) {
+                $signatureApplicant = $sigOwner->copyProfileSignatureTo('leaves/signatures', 'cuti_sig');
+            }
+        }
+
         $leave = LeaveRequest::create([
             'user_id' => $user->id,
             'request_number' => $requestNumber,
@@ -237,6 +245,7 @@ class LeaveController extends Controller
             'note_cltn' => $request->input('note_cltn', '-'),
             'leave_address' => $request->leave_address,
             'phone_number' => $request->phone_number,
+            'signature_applicant' => $signatureApplicant,
             'attachment_path' => $attachmentPath,
             'attachment_name' => $attachmentName,
             'attachment_type' => $attachmentType,

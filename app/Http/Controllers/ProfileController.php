@@ -39,6 +39,22 @@ class ProfileController extends Controller
             $user->profile_photo_path = $path;
         }
 
+        if ($request->boolean('remove_signature') && !$request->hasFile('signature_image')) {
+            if ($user->signature_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->signature_path);
+            }
+            $user->signature_path = null;
+        }
+
+        if ($request->hasFile('signature_image')) {
+            if ($user->signature_path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->signature_path);
+            }
+
+            $sigPath = $request->file('signature_image')->store('signatures', 'public');
+            $user->signature_path = $sigPath;
+        }
+
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }

@@ -14,17 +14,7 @@
         $fontItalicBase64 = file_exists($fontItalicPath) ? base64_encode(file_get_contents($fontItalicPath)) : '';
 
         // Tanda tangan base64
-        $signatureBase64 = null;
-        if (!empty($report->signature_image)) {
-            $sigPath = public_path('storage/' . $report->signature_image);
-            if (!file_exists($sigPath)) {
-                $sigPath = public_path($report->signature_image);
-            }
-            if (file_exists($sigPath)) {
-                $ext = pathinfo($sigPath, PATHINFO_EXTENSION);
-                $signatureBase64 = 'data:image/' . $ext . ';base64,' . base64_encode(file_get_contents($sigPath));
-            }
-        }
+        $signatureBase64 = \App\Models\User::imagePathToDataUri($report->signature_image);
 
         // Foto-foto dokumentasi base64
         $photosList = [];

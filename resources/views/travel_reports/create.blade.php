@@ -318,9 +318,30 @@
                             <input type="date" name="signed_date" id="signed_date" value="{{ old('signed_date', now()->format('Y-m-d')) }}" class="w-full text-xs font-bold rounded-2xl border-gray-200 focus:border-sipega-orange focus:ring-sipega-orange p-3">
                         </div>
 
-                        <div class="md:col-span-2">
-                            <label class="block text-[11px] font-black uppercase text-gray-500 mb-1.5">Unggah Gambar Tanda Tangan (PNG / JPG / Transparan)</label>
-                            <input type="file" name="signature_image" id="signature_image" accept="image/*" class="w-full text-xs rounded-2xl border border-gray-200 p-2.5 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sipega-navy file:text-white hover:file:bg-black">
+                        <div class="md:col-span-2 space-y-3">
+                            <label class="block text-[11px] font-black uppercase text-gray-500">Tanda Tangan Pegawai</label>
+                            @if($user->signature_url)
+                                <div class="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                                        <input type="checkbox" name="use_profile_signature" value="1" {{ old('use_profile_signature', '1') ? 'checked' : '' }} class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                        <div>
+                                            <span class="text-xs font-black text-emerald-900 block">Pakai Tanda Tangan dari Profil</span>
+                                            <span class="text-[11px] text-emerald-700 font-medium">Centang untuk memakai TTD tersimpan secara otomatis (atau unggah file baru di bawah untuk mengganti).</span>
+                                        </div>
+                                    </label>
+                                    <img src="{{ $user->signature_url }}" alt="TTD Profil" class="h-12 max-w-[140px] object-contain bg-white border border-emerald-200 rounded-xl p-1 shrink-0">
+                                </div>
+                            @else
+                                <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/70 flex items-center justify-between gap-3 text-xs">
+                                    <span class="text-amber-900 font-medium">Belum ada TTD tersimpan di profil Anda.</span>
+                                    <a href="{{ route('profile.edit') }}" class="font-black text-sipega-navy hover:text-sipega-orange underline shrink-0">Upload TTD di Profil &rarr;</a>
+                                </div>
+                            @endif
+
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Atau Unggah Gambar Tanda Tangan Manual (PNG / JPG / Transparan)</label>
+                                <input type="file" name="signature_image" id="signature_image" accept="image/*" class="w-full text-xs rounded-2xl border border-gray-200 p-2.5 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sipega-navy file:text-white hover:file:bg-black">
+                            </div>
                             <input type="hidden" name="existing_signature_image" id="existing_signature_image" value="">
                             <div id="signature_preview_box" class="mt-3 hidden">
                                 <span class="text-[10px] text-gray-400 font-bold block mb-1">Preview Tanda Tangan:</span>
