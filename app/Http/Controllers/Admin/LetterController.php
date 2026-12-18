@@ -492,7 +492,7 @@ class LetterController extends Controller
             'approved_at' => now(),
         ]);
 
-        return back()->with('success', "Surat Tugas ({$finalNumber}) berhasil Disetujui! Tanda tangan Kepala, stempel, dan QR Code verifikasi telah diaktifkan.");
+        return back()->with('success', "Surat Tugas ({$finalNumber}) berhasil Disetujui! Tanda tangan Kepala, stempel, dan barcode PDF417 verifikasi telah diaktifkan.");
     }
 
     public function unapprove($id)
@@ -689,18 +689,20 @@ class LetterController extends Controller
 
         $ttdBase64 = '';
         $stempelBase64 = '';
+        $barcodeBase64 = '';
         $qrBase64 = '';
 
         if ($letter->status === 'Approved') {
             $token = $letter->ensureVerificationToken();
             if ($token) {
-                $qrBase64 = LetterPdfAssets::makeQrDataUri(route('letters.verify_public', $token), 92);
+                $barcodeBase64 = LetterPdfAssets::makePdf417DataUri(route('letters.verify_public', $token));
+                $qrBase64 = $barcodeBase64;
             }
             $ttdBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/ttd kepala.png'), 215);
             $stempelBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/stempel lembaga.jpg'), 200, true);
         }
 
-        $pdf = Pdf::loadView('admin.letters.pdf', compact('letter', 'ttdBase64', 'stempelBase64', 'qrBase64'));
+        $pdf = Pdf::loadView('admin.letters.pdf', compact('letter', 'ttdBase64', 'stempelBase64', 'barcodeBase64', 'qrBase64'));
         $pdf->setPaper('a4', 'portrait');
         $pdf->setOptions([
             'isRemoteEnabled' => true,

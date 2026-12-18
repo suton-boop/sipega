@@ -362,7 +362,7 @@
                         </p>
                         @if($letter->status === 'Approved' && !empty($letter->verification_token))
                             <div class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900">
-                                <span class="font-black block">✅ TTD, Stempel &amp; QR Verifikasi Aktif</span>
+                                <span class="font-black block">✅ TTD, Stempel &amp; Barcode PDF417 Verifikasi Aktif</span>
                                 <a href="{{ route('letters.verify_public', $letter->verification_token) }}" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline mt-0.5 inline-block">
                                     Buka Halaman Verifikasi Publik &rarr;
                                 </a>

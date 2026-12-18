@@ -131,4 +131,27 @@ class LetterPdfAssets
 
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
     }
+
+    /**
+     * Hasilkan Barcode batang PDF417 verifikasi keaslian Surat Tugas sebagai Data URI PNG/SVG untuk DomPDF.
+     */
+    public static function makePdf417DataUri(string $content, float $aspectRatio = 10.0, int $ecl = 1): string
+    {
+        if (trim($content) === '') {
+            return '';
+        }
+
+        $barcode = new \Com\Tecnick\Barcode\Barcode();
+        $type = $ecl >= 0 ? "PDF417,{$aspectRatio},{$ecl}" : "PDF417,{$aspectRatio}";
+        $obj = $barcode->getBarcodeObj($type, $content, -3, -4, '#000000', [0, 0, 0, 0]);
+
+        if (function_exists('imagecreatetruecolor')) {
+            $png = $obj->getPngData();
+            if ($png !== '') {
+                return 'data:image/png;base64,' . base64_encode($png);
+            }
+        }
+
+        return 'data:image/svg+xml;base64,' . base64_encode($obj->getSvgCode());
+    }
 }

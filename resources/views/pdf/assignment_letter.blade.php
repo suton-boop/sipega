@@ -151,17 +151,15 @@
     </div>
 
     <div class="footer">
-        <div class="qr-code">
-            <img src="data:image/png;base64, {!! base64_encode(QrCode::format('png')->size(100)->generate(url('/st/verify/' . $letter->id))) !!} ">
-            <p style="font-size: 8pt; margin: 5px 0;">Scan untuk verifikasi SIPEGA</p>
-        </div>
-
         <div class="signature">
             <p>Samarinda, {{ now()->translatedFormat('d F Y') }}</p>
             <p>Kepala BPMP Provinsi Kalimantan Timur,</p>
             <br><br><br>
             <p><strong>Dr. Sutono, M.Pd</strong></p>
             <p>NIP. 197501012000031001</p>
+            <div style="margin-top: 12px;">
+                <img src="{{ \App\Support\LetterPdfAssets::makePdf417DataUri(url('/st/verify/' . $letter->id)) }}" style="width: 175pt; height: auto; display: block; margin: 0 auto;" alt="Barcode PDF417 Verifikasi SIPEGA">
+            </div>
         </div>
         <div class="clear"></div>
     </div>

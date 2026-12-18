@@ -278,25 +278,27 @@ class LetterApprovalSignatureTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_pdf_view_embeds_signature_stamp_and_qr_only_when_approved(): void
+    public function test_pdf_view_embeds_signature_stamp_and_pdf417_only_when_approved(): void
     {
         $kasubag = $this->createUser('Kasubag', ['nip' => '197501012000031007']);
         $pegawai = $this->createUser('Pegawai', ['nip' => '198109282002121008']);
         $letter = $this->createDraftLetter($kasubag, $pegawai);
 
-        // Draft HTML must not include signature, stamp, or QR
+        // Draft HTML must not include signature, stamp, or PDF417 barcode
         $draftHtml = view('admin.letters.pdf', [
             'letter' => $letter,
             'ttdBase64' => '',
             'stempelBase64' => '',
+            'barcodeBase64' => '',
             'qrBase64' => '',
         ])->render();
         $this->assertStringNotContainsString('alt="Stempel Lembaga"', $draftHtml);
         $this->assertStringNotContainsString('alt="Tanda Tangan Kepala"', $draftHtml);
+        $this->assertStringNotContainsString('alt="Barcode PDF417 Verifikasi ST"', $draftHtml);
         $this->assertStringNotContainsString('alt="QR Verifikasi ST"', $draftHtml);
         $this->assertStringNotContainsString('SCAN HERE', $draftHtml);
 
-        // Approved HTML includes transparent signature, stamp, and QR verification block
+        // Approved HTML includes transparent signature, stamp, and PDF417 verification barcode
         $this->actingAs($kasubag)->post(route('letters.approve', $letter->id), [
             'number_mode' => 'manual',
             'number' => '1782/C6.24/DM.00.02/2026',
@@ -305,17 +307,21 @@ class LetterApprovalSignatureTest extends TestCase
 
         $ttdBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/ttd kepala.png'), 215);
         $stempelBase64 = LetterPdfAssets::toTransparentPngDataUri(public_path('images/stempel lembaga.jpg'), 200, true);
-        $qrBase64 = LetterPdfAssets::makeQrDataUri(route('letters.verify_public', $letter->verification_token), 92);
+        $barcodeBase64 = LetterPdfAssets::makePdf417DataUri(route('letters.verify_public', $letter->verification_token));
 
         $this->assertStringStartsWith('data:image/png;base64,', $ttdBase64);
         $this->assertStringStartsWith('data:image/png;base64,', $stempelBase64);
-        $this->assertStringStartsWith('data:image/svg+xml;base64,', $qrBase64);
+        $this->assertTrue(
+            str_starts_with($barcodeBase64, 'data:image/png;base64,')
+            || str_starts_with($barcodeBase64, 'data:image/svg+xml;base64,')
+        );
 
-        $approvedHtml = view('admin.letters.pdf', compact('letter', 'ttdBase64', 'stempelBase64', 'qrBase64'))->render();
+        $approvedHtml = view('admin.letters.pdf', compact('letter', 'ttdBase64', 'stempelBase64', 'barcodeBase64'))->render();
         $this->assertStringContainsString('alt="Stempel Lembaga"', $approvedHtml);
         $this->assertStringContainsString('alt="Tanda Tangan Kepala"', $approvedHtml);
-        $this->assertStringContainsString('alt="QR Verifikasi ST"', $approvedHtml);
-        $this->assertStringContainsString('SCAN HERE', $approvedHtml);
+        $this->assertStringContainsString('alt="Barcode PDF417 Verifikasi ST"', $approvedHtml);
+        $this->assertStringNotContainsString('alt="QR Verifikasi ST"', $approvedHtml);
+        $this->assertStringNotContainsString('SCAN HERE', $approvedHtml);
         $this->assertStringNotContainsString('Verifikasi Dokumen Resmi', $approvedHtml);
     }
 

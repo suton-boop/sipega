@@ -78,10 +78,10 @@
         @endif
 
         @page {
-            margin-top: 1.3cm;
+            margin-top: 1.2cm;
             margin-left: 2.0cm;
             margin-right: 2.0cm;
-            margin-bottom: 2.0cm;
+            margin-bottom: 3.2cm;
         }
         body {
             font-family: 'Bookman', 'Bookman Old Style', 'URW Bookman', serif;
@@ -101,10 +101,10 @@
             display: block;
         }
 
-        /* FOOTER RESMI GAMBAR (SETIAP HALAMAN - TURUN 2 SPASI) */
+        /* FOOTER RESMI GAMBAR (SETIAP HALAMAN) */
         .page-footer {
             position: fixed;
-            bottom: -45px; /* Turun 2 spasi (~24pt/30px) dari posisi sebelumnya (-15px) */
+            bottom: -92px;
             left: 0;
             right: 0;
             text-align: center;
@@ -115,10 +115,10 @@
             margin: 0 auto;
         }
 
-        /* NOTIS GRATIFIKASI (HANYA DI HALAMAN TERAKHIR, DI PALING BAWAH TEPAT DI ATAS FOOTER) */
+        /* NOTIS GRATIFIKASI (HANYA DI HALAMAN TERAKHIR, TEPAT DI ATAS FOOTER) */
         .last-page-notice {
             position: absolute;
-            bottom: 56px; /* Mengikuti turun 2 spasi sehingga tetap rapi 1 spasi di atas footer */
+            bottom: -2px;
             left: 0;
             right: 0;
             text-align: center;
@@ -135,11 +135,11 @@
             white-space: nowrap;
         }
 
-        /* JUDUL SURAT (Jarak dengan Header 2 Spasi, Jarak Nomor dengan Paragraf 2 Spasi) */
+        /* JUDUL SURAT */
         .judul-surat {
             text-align: center;
-            margin-top: 24pt;   /* 2 spasi dari header / kop surat */
-            margin-bottom: 24pt;/* 2 spasi dari nomor surat ke paragraf pertama */
+            margin-top: 16pt;
+            margin-bottom: 16pt;
         }
         .judul-surat h2 {
             font-size: 14pt;
@@ -164,8 +164,8 @@
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 24pt;   /* 2 spasi dari paragraf sebelum tabel */
-            margin-bottom: 24pt;/* 2 spasi dari tabel ke paragraf setelah tabel */
+            margin-top: 14pt;
+            margin-bottom: 14pt;
         }
         table.data-table th, table.data-table td {
             border: 1px solid #000;
@@ -196,7 +196,7 @@
         table.ttd-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 18pt;
+            margin-top: 14pt;
             border: none;
             page-break-inside: avoid;
         }
@@ -518,7 +518,7 @@
             @endif
         </div>
 
-        <!-- TANDA TANGAN (PERSIS GAMBAR CONTOH RESMI + QR DI SISI KIRI) -->
+        <!-- TANDA TANGAN (TTD + STEMPEL + BARCODE PDF417) -->
         @include('admin.letters.partials.pdf-signature-block', ['isLampiran' => false])
     </div>
 
