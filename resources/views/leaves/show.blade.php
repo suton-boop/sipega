@@ -72,8 +72,8 @@
                                 {{ $leave->supervisor_decision === 'pending' ? 'Menunggu' : $leave->supervisor_decision }}
                             </span>
                         </div>
-                        <div class="text-xs font-bold text-sipega-navy">{{ $leave->supervisor_name ?? ($leave->supervisor->name ?? 'Belum Ditentukan') }}</div>
-                        <div class="text-[10px] text-gray-500">NIP. {{ $leave->supervisor_nip ?? ($leave->supervisor->nip ?? '-') }}</div>
+                        <div class="text-xs font-bold text-sipega-navy">{{ $leave->requires_kepala_supervisor ? $leave->effective_supervisor_name : ($leave->supervisor_name ?? ($leave->supervisor->name ?? 'Belum Ditentukan')) }}</div>
+                        <div class="text-[10px] text-gray-500">NIP. {{ $leave->requires_kepala_supervisor ? $leave->effective_supervisor_nip : ($leave->supervisor_nip ?? ($leave->supervisor->nip ?? '-')) }}</div>
                         @if($leave->supervisor_notes)
                             <div class="text-[10px] text-gray-600 mt-2 bg-white/70 p-2 rounded border border-gray-100 italic">"{{ $leave->supervisor_notes }}"</div>
                         @endif
@@ -102,8 +102,8 @@
                                 {{ $leave->approver_decision === 'pending' ? 'Menunggu' : $leave->approver_decision }}
                             </span>
                         </div>
-                        <div class="text-xs font-bold text-sipega-navy">{{ $leave->approver_name ?? ($leave->approver->name ?? 'Dr. Jarwoko, M.Pd') }}</div>
-                        <div class="text-[10px] text-gray-500">NIP. {{ $leave->approver_nip ?? ($leave->approver->nip ?? '-') }}</div>
+                        <div class="text-xs font-bold text-sipega-navy">{{ $leave->effective_approver_name }}</div>
+                        <div class="text-[10px] text-gray-500">NIP. {{ $leave->effective_approver_nip }}</div>
                         @if($leave->approver_notes)
                             <div class="text-[10px] text-gray-600 mt-2 bg-white/70 p-2 rounded border border-gray-100 italic">"{{ $leave->approver_notes }}"</div>
                         @endif

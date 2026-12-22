@@ -85,6 +85,93 @@ class LeaveRequest extends Model
         'cuti_cltn' => 'Cuti di Luar Tanggungan Negara',
     ];
 
+    /**
+     * Jabatan yang Atasan Langsung-nya (Poin VII) langsung dijabat oleh Kepala:
+     * Kasubag, Widyaprada Ahli Muda, dan Widyaprada Ahli Madya.
+     */
+    public static function usesKepalaAsDirectSupervisor(?string $position): bool
+    {
+        if (blank($position)) {
+            return false;
+        }
+
+        $normalized = preg_replace('/\s+/', ' ', mb_strtolower(trim($position)));
+
+        return str_contains($normalized, 'kasubag')
+            || str_contains($normalized, 'kasubbag')
+            || str_contains($normalized, 'kepala subbagian')
+            || str_contains($normalized, 'kepala sub bagian')
+            || str_contains($normalized, 'widyaprada ahli muda')
+            || str_contains($normalized, 'widyaprada ahli madya');
+    }
+
+    /**
+     * Ambil user Kepala BPMP / Pimpinan sebagai default penanda tangan.
+     */
+    public static function resolveKepalaUser(): ?User
+    {
+        return User::where(function ($q) {
+                $q->where('position', 'like', '%Kepala BPMP%')
+                    ->orWhere(function ($sub) {
+                        $sub->where('position', 'like', '%Kepala%')
+                            ->where('position', 'not like', '%Subbag%')
+                            ->where('position', 'not like', '%Sub Bagian%');
+                    })
+                    ->orWhere('role', 'Pimpinan');
+            })
+            ->orderByRaw("CASE WHEN position LIKE '%Kepala BPMP%' THEN 0 WHEN role = 'Pimpinan' THEN 1 ELSE 2 END")
+            ->first();
+    }
+
+    public function getRequiresKepalaSupervisorAttribute(): bool
+    {
+        return self::usesKepalaAsDirectSupervisor($this->employee_position);
+    }
+
+    /**
+     * Nama penanda tangan efektif untuk Poin VIII (Pejabat Berwenang / Kepala).
+     */
+    public function getEffectiveApproverNameAttribute(): string
+    {
+        return $this->approver_name
+            ?? ($this->approver->name ?? (self::resolveKepalaUser()?->name ?? 'Dr. Jarwoko, M.Pd'));
+    }
+
+    /**
+     * NIP penanda tangan efektif untuk Poin VIII (Pejabat Berwenang / Kepala).
+     */
+    public function getEffectiveApproverNipAttribute(): string
+    {
+        return $this->approver_nip
+            ?? ($this->approver->nip ?? (self::resolveKepalaUser()?->nip ?? '197003191997031001'));
+    }
+
+    /**
+     * Nama penanda tangan efektif untuk Poin VII (Pertimbangan Atasan Langsung).
+     */
+    public function getEffectiveSupervisorNameAttribute(): string
+    {
+        if ($this->requires_kepala_supervisor) {
+            return $this->effective_approver_name;
+        }
+
+        return $this->supervisor_name
+            ?? ($this->supervisor->name ?? 'Soerjo Adi Poernomo,SS.M.Pd');
+    }
+
+    /**
+     * NIP penanda tangan efektif untuk Poin VII (Pertimbangan Atasan Langsung).
+     */
+    public function getEffectiveSupervisorNipAttribute(): string
+    {
+        if ($this->requires_kepala_supervisor) {
+            return $this->effective_approver_nip;
+        }
+
+        return $this->supervisor_nip
+            ?? ($this->supervisor->nip ?? '197512192003121001');
+    }
+
     public function getLeaveTypeLabelAttribute(): string
     {
         return self::LEAVE_TYPES[$this->leave_type] ?? ucwords(str_replace('_', ' ', $this->leave_type));

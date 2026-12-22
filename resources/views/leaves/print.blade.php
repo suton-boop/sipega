@@ -429,8 +429,8 @@
                     </td>
                     <td colspan="2" style="border-left: none; text-align: left; padding: 10px; font-size: 10pt;">
                         <br><br><br>
-                        <strong>{{ $leave->supervisor_name ?? ($leave->supervisor->name ?? 'Soerjo Adi Poernomo,SS.M.Pd') }}</strong><br>
-                        NIP {{ $leave->supervisor_nip ?? ($leave->supervisor->nip ?? '197512192003121001') }}
+                        <strong>{{ $leave->effective_supervisor_name }}</strong><br>
+                        NIP {{ $leave->effective_supervisor_nip }}
                     </td>
                 </tr>
             </tbody>
@@ -464,8 +464,8 @@
                     </td>
                     <td colspan="2" style="border-left: none; text-align: left; padding: 10px; font-size: 10pt;">
                         <br><br><br>
-                        <strong>{{ $leave->approver_name ?? ($leave->approver->name ?? 'Dr. Jarwoko, M.Pd') }}</strong><br>
-                        NIP {{ $leave->approver_nip ?? ($leave->approver->nip ?? '197003191997031001') }}
+                        <strong>{{ $leave->effective_approver_name }}</strong><br>
+                        NIP {{ $leave->effective_approver_nip }}
                     </td>
                 </tr>
             </tbody>

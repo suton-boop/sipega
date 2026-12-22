@@ -86,7 +86,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Jabatan</label>
-                                    <input type="text" name="employee_position" id="employee_position" value="{{ old('employee_position', $targetUser->position ?? 'Penelaah Informasi dan Komunikasi Publik') }}" class="w-full text-xs rounded-xl border-gray-200 focus:border-sipega-navy focus:ring-sipega-navy" oninput="runAiValidation()">
+                                    <input type="text" name="employee_position" id="employee_position" value="{{ old('employee_position', $targetUser->position ?? 'Penelaah Informasi dan Komunikasi Publik') }}" class="w-full text-xs rounded-xl border-gray-200 focus:border-sipega-navy focus:ring-sipega-navy" oninput="syncSupervisorByPosition(); runAiValidation();">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Masa Kerja</label>
@@ -181,12 +181,16 @@
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Atasan Langsung (Pertimbangan VII)</label>
                                     <select name="supervisor_id" id="supervisor_id" class="w-full text-xs rounded-xl border-gray-200 focus:border-sipega-navy focus:ring-sipega-navy">
                                         <option value="">-- Pilih Atasan Langsung --</option>
+                                        @php $selectedSupervisorId = old('supervisor_id', $defaultSupervisor?->id); @endphp
                                         @foreach($supervisors as $spv)
-                                            <option value="{{ $spv->id }}" {{ (old('supervisor_id') == $spv->id || stripos($spv->position, 'Kasubag') !== false || stripos($spv->name, 'Soerjo') !== false) ? 'selected' : '' }}>
+                                            <option value="{{ $spv->id }}" {{ (string) $selectedSupervisorId === (string) $spv->id ? 'selected' : '' }}>
                                                 {{ $spv->name }} ({{ $spv->position ?? 'Pejabat Struktural' }})
                                             </option>
                                         @endforeach
                                     </select>
+                                    <p id="kepalaSupervisorNotice" class="text-[10px] text-blue-700 font-semibold mt-1 {{ $usesKepalaAsSupervisor ? '' : 'hidden' }}">
+                                        Untuk jabatan Kasubag, Widyaprada Ahli Muda, dan Widyaprada Ahli Madya, penanda tangan Poin VII otomatis Kepala.
+                                    </p>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1">Pejabat Pembina Kepegawaian / PPK (Keputusan VIII)</label>
@@ -547,8 +551,31 @@
             }
         }
 
+        const kepalaUserId = @json($kepalaUser?->id);
+
+        function isKepalaDirectPosition(position) {
+            const normalized = (position || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            return /(kasubag|kasubbag|kepala subbagian|kepala sub bagian|widyaprada ahli muda|widyaprada ahli madya)/.test(normalized);
+        }
+
+        function syncSupervisorByPosition() {
+            const positionInput = document.getElementById('employee_position');
+            const supervisorSelect = document.getElementById('supervisor_id');
+            const notice = document.getElementById('kepalaSupervisorNotice');
+            if (!positionInput || !supervisorSelect) return;
+
+            const requiresKepala = isKepalaDirectPosition(positionInput.value);
+            if (requiresKepala && kepalaUserId) {
+                supervisorSelect.value = String(kepalaUserId);
+            }
+            if (notice) {
+                notice.classList.toggle('hidden', !requiresKepala);
+            }
+        }
+
         // Jalankan validasi pertama kali saat halaman dimuat
         document.addEventListener('DOMContentLoaded', () => {
+            syncSupervisorByPosition();
             runAiValidation();
         });
     </script>

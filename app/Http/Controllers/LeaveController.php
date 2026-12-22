@@ -112,8 +112,13 @@ class LeaveController extends Controller
         $currentYear = (int) now()->year;
         $balance = LeaveBalance::getOrCreateForUser($targetUser, $currentYear);
         $masaKerja = $targetUser->getMasaKerjaText();
+        $kepalaUser = LeaveRequest::resolveKepalaUser();
+        $usesKepalaAsSupervisor = LeaveRequest::usesKepalaAsDirectSupervisor($targetUser->position);
+        $defaultSupervisor = $usesKepalaAsSupervisor
+            ? $kepalaUser
+            : $supervisors->first(fn ($spv) => stripos($spv->position ?? '', 'Kasubag') !== false || stripos($spv->name ?? '', 'Soerjo') !== false);
 
-        return view('leaves.create', compact('targetUser', 'employees', 'supervisors', 'ppkOfficers', 'balance', 'currentYear', 'masaKerja', 'isPrivileged'));
+        return view('leaves.create', compact('targetUser', 'employees', 'supervisors', 'ppkOfficers', 'balance', 'currentYear', 'masaKerja', 'isPrivileged', 'kepalaUser', 'usesKepalaAsSupervisor', 'defaultSupervisor'));
     }
 
     /**
@@ -188,11 +193,8 @@ class LeaveController extends Controller
         $currentYear = (int) Carbon::parse($request->start_date)->year;
         $balance = LeaveBalance::getOrCreateForUser($user, $currentYear);
 
-        // Atasan Langsung
-        $supervisor = null;
-        if ($request->filled('supervisor_id')) {
-            $supervisor = User::find($request->supervisor_id);
-        }
+        $employeePosition = $request->input('employee_position', $user->position ?? '-');
+        $kepala = LeaveRequest::resolveKepalaUser();
 
         // Pejabat Pembina Kepegawaian (PPK / Kepala)
         $approver = null;
@@ -200,9 +202,15 @@ class LeaveController extends Controller
             $approver = User::find($request->approver_id);
         } else {
             // Default Kepala Balai
-            $approver = User::where('position', 'like', '%Kepala BPMP%')
-                ->orWhere('role', 'Pimpinan')
-                ->first();
+            $approver = $kepala;
+        }
+
+        // Atasan Langsung: untuk Kasubag, Widyaprada Ahli Muda, dan Widyaprada Ahli Madya langsung ke Kepala
+        $supervisor = null;
+        if (LeaveRequest::usesKepalaAsDirectSupervisor($employeePosition)) {
+            $supervisor = $kepala ?? $approver;
+        } elseif ($request->filled('supervisor_id')) {
+            $supervisor = User::find($request->supervisor_id);
         }
 
         $requestNumber = 'CUTI/' . date('Ymd') . '/' . str_pad(LeaveRequest::count() + 1, 4, '0', STR_PAD_LEFT);
@@ -288,7 +296,10 @@ class LeaveController extends Controller
             abort(403, 'Akses Ditolak.');
         }
 
-        $canSupervisorAction = ($currentUser->id === $leave->supervisor_id || $currentUser->role === 'Admin') && $leave->supervisor_decision === 'pending';
+        $canSupervisorAction = (
+            ($leave->requires_kepala_supervisor && in_array($currentUser->role, ['Admin', 'Pimpinan']))
+            || (!$leave->requires_kepala_supervisor && ($currentUser->id === $leave->supervisor_id || $currentUser->role === 'Admin'))
+        ) && $leave->supervisor_decision === 'pending';
         $canApproverAction = ($currentUser->id === $leave->approver_id || in_array($currentUser->role, ['Admin', 'Pimpinan'])) && $leave->approver_decision === 'pending';
 
         return view('leaves.show', compact('leave', 'canSupervisorAction', 'canApproverAction', 'isPrivileged'));
@@ -365,14 +376,21 @@ class LeaveController extends Controller
         $user = auth()->user();
 
         if ($request->action_type === 'supervisor') {
-            // Verifikasi bahwa user adalah atasan atau admin
-            if ($leave->supervisor_id !== $user->id && !in_array($user->role, ['Admin', 'Kasubag', 'Pimpinan'])) {
+            $canAct = $leave->requires_kepala_supervisor
+                ? in_array($user->role, ['Admin', 'Pimpinan'])
+                : ($leave->supervisor_id === $user->id || in_array($user->role, ['Admin', 'Kasubag', 'Pimpinan']));
+            // Verifikasi bahwa user adalah atasan atau pejabat berwenang
+            if (!$canAct) {
                 abort(403, 'Anda bukan atasan langsung yang ditugaskan.');
             }
 
-            $leave->supervisor_name = $user->name;
-            $leave->supervisor_nip = $user->nip;
-            $leave->supervisor_position = $user->position;
+            $signatory = ($leave->requires_kepala_supervisor && $user->role === 'Admin')
+                ? (LeaveRequest::resolveKepalaUser() ?? $user)
+                : $user;
+
+            $leave->supervisor_name = $signatory->name;
+            $leave->supervisor_nip = $signatory->nip;
+            $leave->supervisor_position = $signatory->position;
             $leave->supervisor_decision = $request->decision;
             $leave->supervisor_notes = $request->notes;
             $leave->supervisor_action_at = now();

@@ -78,7 +78,7 @@
                                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                                                 ✓ Disetujui
                                             </span>
-                                            <div class="text-[9px] text-gray-400 mt-0.5">{{ $leave->supervisor_name }}</div>
+                                            <div class="text-[9px] text-gray-400 mt-0.5">{{ $leave->effective_supervisor_name }}</div>
                                         @elseif($leave->supervisor_decision === 'pending')
                                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
                                                 ⏳ Menunggu Atasan
