@@ -258,9 +258,7 @@
                             <div class="px-4 py-2 text-[8px] font-black text-gray-500 uppercase tracking-widest border-b border-gray-50 mb-1 bg-slate-50">03. Kinerja (SKP & RHK)</div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
                             <x-dropdown-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" class="text-[11px] font-bold py-2.5 flex items-center justify-between text-sipega-navy hover:bg-slate-50">
-                                <span class="flex items-center gap-1.5">
-                                    <span>🎯</span> Kelola RHK
-                                </span>
+                                <span>Kelola RHK</span>
                                 @if(auth()->check())
                                     <span class="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
                                         {{ auth()->user()->rhks->count() }}
@@ -475,7 +473,7 @@
                         </x-slot>
                         <x-slot name="content">
                             <div class="px-4 py-2 text-[8px] font-black text-amber-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-amber-50/60">
-                                <span class="flex items-center gap-1"><span>🏖️</span> Administrasi Cuti ASN</span>
+                                <span>Administrasi Cuti ASN</span>
                                 <span class="text-[7px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-black">BKN</span>
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_cuti_index', 'menu_cuti'))
@@ -594,10 +592,7 @@
                             </div>
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
                             <x-dropdown-link :href="route('pimpinan.auto_evaluation.index')" class="text-[11px] font-bold py-2.5 text-amber-950 bg-amber-50/90 hover:bg-amber-100 flex items-center justify-between">
-                                <span class="flex items-center gap-1.5">
-                                    <span>⚡</span>
-                                    <span>Otomatisasi Penilaian (Jam 24:00)</span>
-                                </span>
+                                <span>Otomatisasi Penilaian (Jam 24:00)</span>
                                 <span class="text-[8px] bg-red-600 text-white px-2 py-0.5 rounded-full font-black">AUTO</span>
                             </x-dropdown-link>
                             @endif
@@ -795,7 +790,7 @@
             <!-- 03: KINERJA (4 Submenu) -->
             @if(\App\Models\Setting::isMenuEnabled('menu_kinerja'))
             <div class="px-6 py-3.5 text-[9px] font-black text-gray-500 uppercase tracking-[0.2em] border-y border-gray-100 flex items-center gap-2 mt-2 bg-slate-50">
-                <span>🎯</span> 03. KINERJA
+                03. KINERJA
             </div>
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_kinerja_rhk', 'menu_kinerja'))
             <x-responsive-nav-link :href="route('agenda.index', ['open_rhk' => 1])" onclick="if(typeof openModal === 'function' && document.getElementById('rhkModal')){ openModal('rhkModal'); event.preventDefault(); }" :active="request()->has('open_rhk')" class="text-xs font-semibold py-2.5 ps-8 flex items-center justify-between">
@@ -983,9 +978,7 @@
             <!-- CUTI ASN -->
             @if(\App\Models\Setting::isMenuEnabled('menu_cuti'))
             <div class="px-6 py-3.5 text-[9px] font-black text-amber-800 bg-amber-50 uppercase tracking-[0.2em] border-y border-amber-200/50 flex items-center justify-between mt-2">
-                <span class="flex items-center gap-1.5">
-                    <span>🏖️</span> CUTI
-                </span>
+                <span>CUTI</span>
                 <span class="text-[8px] bg-amber-600 text-white px-2 py-0.5 rounded font-black">BKN</span>
             </div>
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_cuti_index', 'menu_cuti'))
@@ -1075,7 +1068,7 @@
             </div>
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
             <x-responsive-nav-link :href="route('pimpinan.auto_evaluation.index')" :active="request()->routeIs('pimpinan.auto_evaluation.*')" class="text-xs font-black py-2.5 ps-8 text-amber-900 bg-amber-50 flex items-center justify-between">
-                <span>⚡ {{ __('Otomatisasi Penilaian Pegawai (Jam 24:00)') }}</span>
+                <span>{{ __('Otomatisasi Penilaian Pegawai (Jam 24:00)') }}</span>
                 <span class="text-[7px] bg-red-600 text-white px-1.5 py-0.5 rounded font-black">AUTO</span>
             </x-responsive-nav-link>
             @endif
