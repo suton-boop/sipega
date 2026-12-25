@@ -466,9 +466,10 @@ class LeaveController extends Controller
         $pdf->setOptions([
             'isRemoteEnabled' => true,
             'isHtml5ParserEnabled' => true,
-            'dpi' => 150,
+            'isFontSubsettingEnabled' => true,
+            'dpi' => 96,
             'defaultFont' => 'Bookman',
-        ]);
+        ], true);
 
         $fileName = ($type === 'letter' ? 'Surat_Permohonan_Cuti_' : 'Formulir_Cuti_BKN_') . str_replace(['/', ' '], '_', $leave->employee_name) . '.pdf';
 
