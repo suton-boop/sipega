@@ -44,13 +44,15 @@ class SettingController extends Controller
         $connectedEmail = $driveService->getConnectedEmail();
         $oauthRedirectUri = route('settings.google.oauth.callback');
         $menuDefinitions = Setting::getMenuDefinitions();
+        $notificationSettings = \App\Services\NotificationService::getSettings();
+        $notificationEvents = \App\Services\NotificationService::EVENT_KEYS;
 
         return view('settings.index', compact(
             'tukinRules', 'rates', 'officialRates', 'generalSettings', 
             'driveConfigured', 'driveServiceEmail', 'libraryInstalled',
             'oauthClientId', 'oauthClientSecret', 'oauthConnected',
             'oauthUserEmail', 'authMode', 'connectedEmail', 'oauthRedirectUri',
-            'menuDefinitions'
+            'menuDefinitions', 'notificationSettings', 'notificationEvents'
         ));
     }
 
@@ -243,6 +245,64 @@ class SettingController extends Controller
         Setting::set($request->key, $request->value);
 
         return back()->with('success', "Pengaturan '{$request->key}' berhasil diperbarui.");
+    }
+
+    /**
+     * Simpan Pengaturan Notifikasi (Telegram Bot & Toggle Per Jenis Informasi)
+     */
+    public function updateNotifications(Request $request)
+    {
+        if (!TukinController::isPrivilegedUser(auth()->user())) {
+            abort(403, 'Akses terbatas untuk Administrator & Pengelola Kepegawaian.');
+        }
+
+        $request->validate([
+            'notif_telegram_bot_token' => 'nullable|string|max:255',
+            'notif_telegram_group_chat_id' => 'nullable|string|max:64',
+            'notif_target_mode' => 'required|in:both,personal,group',
+        ]);
+
+        Setting::set('notif_telegram_enabled', $request->boolean('notif_telegram_enabled') ? '1' : '0');
+        Setting::set('notif_telegram_group_chat_id', trim((string) $request->input('notif_telegram_group_chat_id', '')));
+        Setting::set('notif_target_mode', $request->input('notif_target_mode', 'both'));
+
+        if ($request->boolean('clear_bot_token')) {
+            Setting::set('notif_telegram_bot_token', '');
+        } elseif ($request->filled('notif_telegram_bot_token')) {
+            Setting::set('notif_telegram_bot_token', trim((string) $request->input('notif_telegram_bot_token')));
+        }
+
+        foreach (array_keys(\App\Services\NotificationService::EVENT_KEYS) as $key) {
+            Setting::set($key, $request->boolean($key) ? '1' : '0');
+        }
+
+        return redirect(route('settings.index') . '#notifications')
+            ->with('success', 'Pengaturan notifikasi berhasil disimpan.');
+    }
+
+    /**
+     * Kirim Pesan Tes Telegram untuk Memastikan Bot Terhubung
+     */
+    public function testNotification(Request $request)
+    {
+        if (!TukinController::isPrivilegedUser(auth()->user())) {
+            abort(403, 'Akses terbatas untuk Administrator & Pengelola Kepegawaian.');
+        }
+
+        $request->validate([
+            'test_chat_id' => 'nullable|string|max:64',
+        ]);
+
+        $service = new \App\Services\NotificationService();
+        $result = $service->sendTestMessage($request->input('test_chat_id'));
+
+        if ($result['ok']) {
+            return redirect(route('settings.index') . '#notifications')
+                ->with('success', 'Pesan tes Telegram berhasil terkirim! Silakan cek aplikasi Telegram Anda.');
+        }
+
+        return redirect(route('settings.index') . '#notifications')
+            ->with('error', 'Gagal mengirim tes Telegram: ' . ($result['error'] ?: 'Periksa Bot Token & Chat ID.'));
     }
 
     /**

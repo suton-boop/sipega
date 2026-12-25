@@ -176,6 +176,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/settings/tukin', [SettingController::class, 'updateTukinRules'])->name('settings.tukin.update');
     Route::post('/settings/tukin/reset', [SettingController::class, 'resetTukinRules'])->name('settings.tukin.reset');
     Route::post('/settings/menus', [SettingController::class, 'updateMenus'])->name('settings.menus.update');
+    Route::post('/settings/notifications', [SettingController::class, 'updateNotifications'])->name('settings.notifications.update');
+    Route::post('/settings/notifications/test', [SettingController::class, 'testNotification'])->name('settings.notifications.test');
 
     // MODULE USER MANAGEMENT (Admin-Only Dashboard Features)
     Route::get('/users', [UserController::class, 'index'])->name('users.index');

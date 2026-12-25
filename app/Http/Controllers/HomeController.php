@@ -199,6 +199,47 @@ class HomeController extends Controller
                     'action_label' => 'Presensi Rapat',
                 ]);
             }
+
+            if ($user->isPimpinanOrAdmin()) {
+                $pendingMeetingStatuses = \App\Models\MeetingParticipant::where('approval_status', 'pending')->count();
+                if ($pendingMeetingStatuses > 0) {
+                    $items->push([
+                        'category' => 'rapat',
+                        'badge' => 'Approval Rapat',
+                        'badge_color' => 'bg-amber-100 text-amber-800',
+                        'icon' => '⏳',
+                        'title' => "{$pendingMeetingStatuses} Usulan Status Peserta Rapat Menunggu Persetujuan",
+                        'desc' => 'Panitia mengajukan status Izin/Alpa/Hadir manual bagi peserta yang tidak scan QR.',
+                        'time' => $now,
+                        'url' => route('attendance.index') . '#riwayat-kegiatan',
+                        'action_label' => 'Tinjau Usulan',
+                    ]);
+                }
+            }
+
+            $myDecidedMeetings = \App\Models\MeetingParticipant::with('meeting')
+                ->where('user_id', $user->id)
+                ->whereIn('approval_status', ['approved', 'rejected'])
+                ->latest('approved_at')
+                ->take(3)
+                ->get();
+            foreach ($myDecidedMeetings as $mp) {
+                if (!$mp->meeting) {
+                    continue;
+                }
+                $isOk = $mp->approval_status === 'approved';
+                $items->push([
+                    'category' => 'rapat',
+                    'badge' => $isOk ? 'Status Disetujui' : 'Usulan Ditolak',
+                    'badge_color' => $isOk ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
+                    'icon' => $isOk ? '✅' : '⚠️',
+                    'title' => 'Status Rapat: ' . $mp->meeting->title,
+                    'desc' => ($isOk ? "Status ditetapkan: {$mp->status}" : "Usulan {$mp->proposed_status} ditolak") . ($mp->approval_note ? ' • ' . $mp->approval_note : ''),
+                    'time' => $mp->approved_at ?? $mp->updated_at,
+                    'url' => route('attendance.index'),
+                    'action_label' => 'Lihat Rapat',
+                ]);
+            }
         } catch (\Throwable $e) {}
 
         // 6. Notifikasi Tukin Disetujui

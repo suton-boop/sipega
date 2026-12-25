@@ -30,7 +30,7 @@
         [x-cloak] { display: none !important; }
     </style>
 
-    <div class="py-8" x-data="{ activeTab: window.location.hash === '#menus' ? 'menus' : (window.location.hash === '#grade' ? 'grade' : (window.location.hash === '#general' ? 'general' : 'tukin')) }">
+    <div class="py-8" x-data="{ activeTab: window.location.hash === '#notifications' ? 'notifications' : (window.location.hash === '#menus' ? 'menus' : (window.location.hash === '#grade' ? 'grade' : (window.location.hash === '#general' ? 'general' : 'tukin'))) }">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
             <!-- Alert Notifikasi Flash -->
@@ -93,6 +93,13 @@
                         class="px-5 py-3 rounded-xl font-black text-xs transition flex items-center gap-2 cursor-pointer">
                     <span>🧭</span>
                     <span>4. Kontrol Menu & Sub-Menu Navigasi</span>
+                </button>
+                <button type="button" 
+                        @click="activeTab = 'notifications'; window.location.hash = 'notifications'" 
+                        :class="activeTab === 'notifications' ? 'bg-sipega-navy text-white shadow-md' : 'text-gray-600 hover:bg-gray-100'"
+                        class="px-5 py-3 rounded-xl font-black text-xs transition flex items-center gap-2 cursor-pointer">
+                    <span>🔔</span>
+                    <span>5. Pengaturan Notifikasi</span>
                 </button>
             </div>
 
@@ -1055,8 +1062,133 @@
                     </form>
                 </div>
 
+                <!-- ========================================== -->
+                <!-- TAB 5: PENGATURAN NOTIFIKASI               -->
+                <!-- ========================================== -->
+                <div x-show="activeTab === 'notifications'" x-cloak class="space-y-6">
+                    <form action="{{ route('settings.notifications.update') }}" method="POST" id="notificationsForm" class="space-y-6">
+                        @csrf
+                        <div class="bg-white rounded-[2rem] shadow-sm border border-gray-100 p-6 sm:p-8 space-y-6">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                                <div>
+                                    <h3 class="text-lg font-black text-sipega-navy flex items-center gap-2">
+                                        <span>🔔</span> Integrasi Telegram Bot & Pengaturan Notifikasi
+                                    </h3>
+                                    <p class="text-xs text-gray-500 mt-0.5">
+                                        Atur pengiriman notifikasi otomatis untuk undangan rapat, persetujuan status kehadiran, cuti, MiK, surat tugas, dan pengumuman resmi.
+                                    </p>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider {{ ($notificationSettings['notif_telegram_enabled'] === '1' && !empty($notificationSettings['notif_telegram_bot_token'])) ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200' }}">
+                                    {{ ($notificationSettings['notif_telegram_enabled'] === '1' && !empty($notificationSettings['notif_telegram_bot_token'])) ? '● Telegram Aktif' : '○ Telegram Nonaktif' }}
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Toggle Aktif -->
+                                <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+                                    <div>
+                                        <p class="text-xs font-black text-sipega-navy">Aktifkan Notifikasi Telegram Bot</p>
+                                        <p class="text-[11px] text-gray-500 mt-0.5">Notifikasi In-App (Pusat Notifikasi SIPEGA) tetap selalu aktif otomatis untuk seluruh pegawai.</p>
+                                    </div>
+                                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                        <input type="checkbox" name="notif_telegram_enabled" value="1" {{ ($notificationSettings['notif_telegram_enabled'] ?? '0') === '1' ? 'checked' : '' }} class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 w-5 h-5">
+                                        <span class="text-xs font-black text-emerald-700">AKTIF</span>
+                                    </label>
+                                </div>
+
+                                <!-- Bot Token -->
+                                <div class="space-y-1.5">
+                                    <label class="text-xs font-black text-sipega-navy uppercase tracking-wider">Bot Token Telegram</label>
+                                    <input type="password" name="notif_telegram_bot_token" autocomplete="new-password" placeholder="{{ !empty($notificationSettings['notif_telegram_bot_token']) ? '•••••••••••••••• (sudah tersimpan — kosongkan jika tidak diubah)' : 'Contoh: 1234567890:AAH...' }}" class="w-full rounded-xl border-gray-200 text-xs font-mono py-2.5 px-3 focus:border-sipega-navy focus:ring-sipega-navy">
+                                    @if(!empty($notificationSettings['notif_telegram_bot_token']))
+                                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 cursor-pointer pt-0.5">
+                                            <input type="checkbox" name="clear_bot_token" value="1" class="rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+                                            <span>Hapus Bot Token tersimpan</span>
+                                        </label>
+                                    @endif
+                                </div>
+
+                                <!-- Group Chat ID -->
+                                <div class="space-y-1.5">
+                                    <label class="text-xs font-black text-sipega-navy uppercase tracking-wider">Chat ID Grup Kantor (Opsional)</label>
+                                    <input type="text" name="notif_telegram_group_chat_id" value="{{ $notificationSettings['notif_telegram_group_chat_id'] ?? '' }}" placeholder="Contoh: -1001234567890" class="w-full rounded-xl border-gray-200 text-xs font-mono py-2.5 px-3 focus:border-sipega-navy focus:ring-sipega-navy">
+                                    <p class="text-[10px] text-gray-500">Masukkan ID grup Telegram instansi (biasanya diawali <code>-100</code>).</p>
+                                </div>
+
+                                <!-- Mode Penerima -->
+                                <div class="md:col-span-2 space-y-1.5">
+                                    <label class="text-xs font-black text-sipega-navy uppercase tracking-wider">Target Penerima Notifikasi Rapat</label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        @php
+                                            $targetModes = [
+                                                'both' => ['title' => 'Grup & Japri Peserta', 'desc' => 'Kirim ke grup kantor dan Telegram pribadi peserta yang terdaftar.'],
+                                                'personal' => ['title' => 'Japri Peserta Saja', 'desc' => 'Hanya mengirim ke pegawai yang mengisi Telegram ID di Profil.'],
+                                                'group' => ['title' => 'Grup Kantor Saja', 'desc' => 'Seluruh pengumuman rapat cukup masuk ke grup Telegram kantor.'],
+                                            ];
+                                            $currentMode = $notificationSettings['notif_target_mode'] ?? 'both';
+                                        @endphp
+                                        @foreach($targetModes as $modeKey => $modeInfo)
+                                            <label class="cursor-pointer rounded-2xl border p-3.5 transition flex items-start gap-2.5 {{ $currentMode === $modeKey ? 'border-sipega-navy bg-blue-50/40' : 'border-gray-200 bg-white hover:bg-slate-50' }}">
+                                                <input type="radio" name="notif_target_mode" value="{{ $modeKey }}" {{ $currentMode === $modeKey ? 'checked' : '' }} class="mt-0.5 text-sipega-navy focus:ring-sipega-navy">
+                                                <div>
+                                                    <p class="text-xs font-black text-sipega-navy">{{ $modeInfo['title'] }}</p>
+                                                    <p class="text-[10px] text-gray-500 mt-0.5">{{ $modeInfo['desc'] }}</p>
+                                                </div>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Toggle Jenis Notifikasi -->
+                            <div class="pt-4 border-t border-gray-100 space-y-3">
+                                <h4 class="text-xs font-black text-sipega-navy uppercase tracking-wider">Jenis Informasi yang Dikirimkan</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    @foreach($notificationEvents as $evKey => $evInfo)
+                                        <label class="cursor-pointer flex items-start justify-between gap-3 p-3.5 rounded-2xl border border-gray-200 bg-slate-50/60 hover:bg-white transition">
+                                            <div>
+                                                <p class="text-xs font-black text-sipega-navy">{{ $evInfo['label'] }}</p>
+                                                <p class="text-[10px] text-gray-500 mt-0.5">{{ $evInfo['desc'] }}</p>
+                                            </div>
+                                            <input type="checkbox" name="{{ $evKey }}" value="1" {{ ($notificationSettings[$evKey] ?? '1') === '1' ? 'checked' : '' }} class="mt-1 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4 shrink-0">
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end pt-2">
+                                <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-md transition cursor-pointer flex items-center gap-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                    <span>Simpan Pengaturan Notifikasi</span>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Card Uji Coba Kirim Pesan Telegram -->
+                    <div class="bg-white rounded-[2rem] shadow-sm border border-gray-100 p-6 sm:p-8 space-y-4">
+                        <div>
+                            <h4 class="text-sm font-black text-sipega-navy uppercase tracking-wider">🧪 Uji Coba Koneksi Telegram</h4>
+                            <p class="text-xs text-gray-500 mt-0.5">Kirim pesan tes setelah menyimpan Bot Token di atas. Kosongkan kolom Chat ID untuk mengirim ke Grup Kantor tersimpan.</p>
+                        </div>
+                        <form action="{{ route('settings.notifications.test') }}" method="POST" class="flex flex-col sm:flex-row gap-3">
+                            @csrf
+                            <input type="text" name="test_chat_id" placeholder="Chat ID tujuan tes (opsional, default: Grup Kantor)" class="flex-1 rounded-xl border-gray-200 text-xs font-mono py-2.5 px-3 focus:border-sipega-navy focus:ring-sipega-navy">
+                            <button type="submit" class="px-5 py-2.5 bg-sipega-navy hover:bg-black text-white text-xs font-black rounded-xl shadow-md transition cursor-pointer shrink-0">
+                                📨 Kirim Pesan Tes
+                            </button>
+                        </form>
+                        <div class="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-[11px] text-blue-900 space-y-1">
+                            <p class="font-black">Panduan singkat setup Bot Telegram (gratis):</p>
+                            <p>1. Buka <b>@BotFather</b> di Telegram → ketik <code>/newbot</code> → salin <b>Bot Token</b> ke kolom di atas.</p>
+                            <p>2. Untuk japri pribadi: masing-masing pegawai membuka bot Anda &amp; klik <b>Start</b>, lalu isi <b>Telegram Chat ID</b> (bisa dicek via <b>@userinfobot</b>) di menu <b>Profil</b>.</p>
+                            <p>3. Untuk grup kantor: tambahkan bot ke grup Telegram instansi, lalu masukkan <b>Chat ID grup</b> (diawali <code>-100</code>).</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- BARIS TOMBOL AKSI STICKY BOTTOM (TAB TUKIN, GRADE, GENERAL) -->
-                <div x-show="activeTab !== 'menus'" x-cloak class="bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-3 sticky bottom-4 z-20">
+                <div x-show="activeTab !== 'menus' && activeTab !== 'notifications'" x-cloak class="bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-3 sticky bottom-4 z-20">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
                         <p class="text-xs font-bold text-gray-600">

@@ -29,6 +29,7 @@ class ProfileUpdateRequest extends FormRequest
             'profile_photo' => ['nullable', 'image', 'max:2048'],
             'signature_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'remove_signature' => ['nullable', 'boolean'],
+            'telegram_id' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

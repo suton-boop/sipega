@@ -70,8 +70,16 @@
             <x-input-label for="email" :value="__('Email')" />
             <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
+        </div>
 
-            @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
+        <div>
+            <x-input-label for="telegram_id" :value="__('Telegram Chat ID (Opsional - Notifikasi Pribadi)')" />
+            <x-text-input id="telegram_id" name="telegram_id" type="text" class="mt-1 block w-full" :value="old('telegram_id', $user->telegram_id)" placeholder="Contoh: 123456789 (cek via @userinfobot di Telegram)" />
+            <p class="mt-1 text-xs text-gray-500">Digunakan untuk menerima notifikasi undangan rapat dan status kehadiran langsung di Telegram Anda.</p>
+            <x-input-error class="mt-2" :messages="$errors->get('telegram_id')" />
+        </div>
+
+        @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
                     <p class="text-sm mt-2 text-gray-800">
                         {{ __('Your email address is unverified.') }}
@@ -88,7 +96,6 @@
                     @endif
                 </div>
             @endif
-        </div>
 
         <div class="flex items-center gap-4">
             <x-primary-button>{{ __('Save') }}</x-primary-button>
