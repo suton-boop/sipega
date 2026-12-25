@@ -146,9 +146,15 @@
                                                     </a>
                                                 @endif
                                                 @foreach($item->attachments as $att)
-                                                    <a href="{{ $att->extension === 'pdf' ? route('agenda.attachments.preview', $att->id) : route('agenda.attachments.download', $att->id) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-800 text-[10px] font-black hover:bg-violet-200">
-                                                        📎 {{ $att->original_name }} ({{ $att->human_size }})
-                                                    </a>
+                                                    @if($att->isLink() && $att->safe_external_url)
+                                                        <a href="{{ $att->safe_external_url }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-[10px] font-black hover:bg-indigo-200">
+                                                            🔗 {{ $att->original_name }} (Tautan) ↗
+                                                        </a>
+                                                    @else
+                                                        <a href="{{ $att->extension === 'pdf' ? route('agenda.attachments.preview', $att->id) : route('agenda.attachments.download', $att->id) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-800 text-[10px] font-black hover:bg-violet-200">
+                                                            📎 {{ $att->original_name }} ({{ $att->human_size }})
+                                                        </a>
+                                                    @endif
                                                 @endforeach
                                             </div>
                                         </div>

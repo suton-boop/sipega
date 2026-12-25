@@ -106,8 +106,10 @@ class AgendaDocumentService
         return DailyAgendaAttachment::create([
             'daily_agenda_item_id' => $item->id,
             'user_id' => $user->id,
+            'attachment_type' => 'file',
             'original_name' => $originalName,
             'stored_path' => $storedPath,
+            'external_url' => null,
             'extension' => $ext,
             'mime_type' => $detectedMime,
             'size_bytes' => $size,
@@ -116,6 +118,82 @@ class AgendaDocumentService
             'merge_note' => $ext === 'pdf'
                 ? ($shouldMerge ? 'Menunggu penggabungan ke PDF utama' : 'Disimpan terpisah (siap unduh)')
                 : 'Dokumen Office disimpan terpisah (siap unduh)',
+        ]);
+    }
+
+    /**
+     * Validasi URL lampiran eksternal (hanya http:// atau https://).
+     *
+     * @return array{url: string, label: string}
+     * @throws \RuntimeException
+     */
+    public function assertValidLink(string $url, ?string $label = null): array
+    {
+        $trimmedUrl = trim($url);
+        if ($trimmedUrl === '') {
+            throw new \RuntimeException('URL tautan lampiran tidak boleh kosong.');
+        }
+
+        if (strlen($trimmedUrl) > 2048) {
+            throw new \RuntimeException('URL tautan lampiran terlalu panjang (maksimal 2048 karakter).');
+        }
+
+        if (!filter_var($trimmedUrl, FILTER_VALIDATE_URL)) {
+            throw new \RuntimeException("Format tautan '{$trimmedUrl}' tidak valid. Awali dengan https:// atau http://.");
+        }
+
+        $scheme = strtolower((string) parse_url($trimmedUrl, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new \RuntimeException('Hanya tautan dengan protokol http:// atau https:// yang diizinkan.');
+        }
+
+        $cleanLabel = trim((string) preg_replace('/[\r\n\0]+/', ' ', (string) $label));
+        if ($cleanLabel === '') {
+            $host = (string) parse_url($trimmedUrl, PHP_URL_HOST);
+            $path = trim((string) parse_url($trimmedUrl, PHP_URL_PATH), '/');
+            $cleanLabel = $host !== ''
+                ? ($path !== '' ? $host . '/' . Str::limit($path, 45, '...') : $host)
+                : 'Tautan Pendukung';
+        }
+
+        if (mb_strlen($cleanLabel) > 200) {
+            $cleanLabel = mb_substr($cleanLabel, 0, 200);
+        }
+
+        return ['url' => $trimmedUrl, 'label' => $cleanLabel];
+    }
+
+    /**
+     * Simpan lampiran berupa tautan eksternal pada item kegiatan.
+     *
+     * @throws \RuntimeException
+     */
+    public function storeLinkForItem(
+        DailyAgendaItem $item,
+        User $user,
+        string $url,
+        ?string $label = null
+    ): DailyAgendaAttachment {
+        $currentCount = $item->attachments()->count();
+        if ($currentCount >= self::MAX_FILES_PER_ITEM) {
+            throw new \RuntimeException('Maksimal ' . self::MAX_FILES_PER_ITEM . ' lampiran (berkas/link) per item kegiatan.');
+        }
+
+        $valid = $this->assertValidLink($url, $label);
+
+        return DailyAgendaAttachment::create([
+            'daily_agenda_item_id' => $item->id,
+            'user_id' => $user->id,
+            'attachment_type' => 'link',
+            'original_name' => $valid['label'],
+            'stored_path' => null,
+            'external_url' => $valid['url'],
+            'extension' => 'link',
+            'mime_type' => 'text/uri-list',
+            'size_bytes' => 0,
+            'merge_into_pdf' => false,
+            'merge_status' => 'separate',
+            'merge_note' => 'Tautan eksternal (klik untuk membuka)',
         ]);
     }
 
@@ -132,9 +210,17 @@ class AgendaDocumentService
 
         $item->loadMissing('attachments');
 
-        // Reset status lampiran non-PDF atau yang tidak dicentang
+        // Reset status lampiran non-PDF, tautan, atau yang tidak dicentang
         foreach ($item->attachments as $att) {
-            if ($att->extension !== 'pdf') {
+            if ($att->isLink()) {
+                if ($att->merge_into_pdf || $att->merge_status !== 'separate' || $att->merge_note !== 'Tautan eksternal (klik untuk membuka)') {
+                    $att->update([
+                        'merge_into_pdf' => false,
+                        'merge_status' => 'separate',
+                        'merge_note' => 'Tautan eksternal (klik untuk membuka)',
+                    ]);
+                }
+            } elseif ($att->extension !== 'pdf') {
                 if ($att->merge_into_pdf || $att->merge_status !== 'separate') {
                     $att->update([
                         'merge_into_pdf' => false,
@@ -151,7 +237,7 @@ class AgendaDocumentService
         }
 
         $toMerge = $item->attachments->filter(
-            fn (DailyAgendaAttachment $a) => $a->extension === 'pdf' && $a->merge_into_pdf
+            fn (DailyAgendaAttachment $a) => !$a->isLink() && $a->extension === 'pdf' && $a->merge_into_pdf
         );
 
         if ($toMerge->isEmpty()) {
@@ -236,7 +322,7 @@ class AgendaDocumentService
 
     public function deleteAttachment(DailyAgendaAttachment $attachment): void
     {
-        if ($attachment->stored_path && Storage::disk('local')->exists($attachment->stored_path)) {
+        if (!$attachment->isLink() && $attachment->stored_path && Storage::disk('local')->exists($attachment->stored_path)) {
             Storage::disk('local')->delete($attachment->stored_path);
         }
         $attachment->delete();

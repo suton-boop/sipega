@@ -465,37 +465,114 @@
                             </p>
                         </div>
 
-                        <!-- Upload Lampiran Dokumen (PDF, DOC/DOCX, XLS/XLSX) -->
-                        <div class="md:col-span-2 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                            <div class="flex flex-wrap justify-between items-center gap-2">
+                        <!-- Upload Lampiran Dokumen / Alternatif Lampiran Link -->
+                        <div class="md:col-span-2 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3">
+                            <div class="flex flex-wrap justify-between items-start sm:items-center gap-2">
                                 <div>
                                     <label class="text-xs font-black text-sipega-navy uppercase tracking-wider flex items-center gap-1.5">
                                         <span>📎</span> Lampiran Dokumen Pendukung (Opsional)
                                     </label>
                                     <p class="text-[10px] text-gray-500 mt-0.5">
-                                        Format aman: <b>PDF, DOC/DOCX, XLS/XLSX</b> • Maks. <b>5 MB/berkas</b> • Maks. <b>3 dokumen</b> per kegiatan (tersimpan privat &amp; bisa diunduh).
+                                        Pilih unggah berkas (<b>PDF, DOC/DOCX, XLS/XLSX</b>, maks. <b>5 MB</b>) atau alternatif <b>tautan link (http/https)</b> • Maks. <b>3 lampiran</b> per kegiatan.
                                     </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    onclick="addDocumentSlot()"
-                                    class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-black px-2.5 py-1 rounded-xl border border-blue-300 flex items-center gap-1 transition shadow-sm cursor-pointer"
-                                    title="Tambah slot dokumen pendukung"
-                                >
-                                    <span>+ Tambah Dokumen</span>
-                                </button>
-                            </div>
 
-                            <div id="documentSlotsContainer" class="space-y-2">
-                                <div class="flex items-center gap-2 doc-slot">
-                                    <input
-                                        type="file"
-                                        name="document_files[]"
-                                        accept=".pdf,.doc,.docx,.xls,.xlsx"
-                                        class="doc-file-input block w-full text-xs text-slate-700 font-semibold file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-sipega-navy file:text-white hover:file:bg-slate-800 cursor-pointer"
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <!-- Menu Switch Alternatif: Upload Dokumen vs Lampiran Link -->
+                                    <div class="inline-flex bg-white border border-slate-200 rounded-xl p-0.5 shadow-sm" role="tablist" aria-label="Pilih metode lampiran">
+                                        <button
+                                            type="button"
+                                            id="tabAttachFile"
+                                            onclick="switchAttachmentMode('file')"
+                                            class="px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer bg-sipega-navy text-white shadow-sm"
+                                        >
+                                            📄 Upload Dokumen
+                                        </button>
+                                        <button
+                                            type="button"
+                                            id="tabAttachLink"
+                                            onclick="switchAttachmentMode('link')"
+                                            class="px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer text-slate-600 hover:text-sipega-navy"
+                                        >
+                                            🔗 Lampiran Link
+                                        </button>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        id="btnAddDocumentSlot"
+                                        onclick="addDocumentSlot()"
+                                        class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-black px-2.5 py-1 rounded-xl border border-blue-300 flex items-center gap-1 transition shadow-sm cursor-pointer"
+                                        title="Tambah slot dokumen pendukung"
                                     >
+                                        <span>+ Tambah Dokumen</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        id="btnAddLinkSlot"
+                                        onclick="addLinkSlot()"
+                                        class="hidden text-[10px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black px-2.5 py-1 rounded-xl border border-indigo-300 flex items-center gap-1 transition shadow-sm cursor-pointer"
+                                        title="Tambah slot tautan link pendukung"
+                                    >
+                                        <span>+ Tambah Link</span>
+                                    </button>
                                 </div>
                             </div>
+
+                            <!-- Panel 1: Upload Berkas Dokumen -->
+                            <div id="attachmentFilePanel" class="space-y-2.5">
+                                <div id="documentSlotsContainer" class="space-y-2">
+                                    <div class="flex items-center gap-2 doc-slot">
+                                        <input
+                                            type="file"
+                                            name="document_files[]"
+                                            accept=".pdf,.doc,.docx,.xls,.xlsx"
+                                            class="doc-file-input block w-full text-xs text-slate-700 font-semibold file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-sipega-navy file:text-white hover:file:bg-slate-800 cursor-pointer"
+                                        >
+                                    </div>
+                                </div>
+
+                                <label class="inline-flex items-start gap-2 pt-1 cursor-pointer select-none">
+                                    <input type="checkbox" name="merge_pdf_attachments" value="1" class="mt-0.5 rounded border-gray-300 text-sipega-navy focus:ring-sipega-orange">
+                                    <span class="text-[11px] font-bold text-slate-700 leading-snug">
+                                        Gabungkan lampiran PDF ke PDF Utama e-Kinerja
+                                        <span class="block text-[10px] font-normal text-gray-500">
+                                            Jika tidak dicentang, PDF disimpan terpisah yang rapi. Jika dicentang namun PDF ber-TTE/terkompresi tinggi, sistem otomatis menyimpannya terpisah agar tetap valid &amp; aman.
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            <!-- Panel 2: Alternatif Lampiran Link -->
+                            <div id="attachmentLinkPanel" class="hidden space-y-2.5">
+                                <div id="linkSlotsContainer" class="space-y-2">
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center link-slot">
+                                        <div class="sm:col-span-7">
+                                            <input
+                                                type="url"
+                                                name="attachment_links[0][url]"
+                                                value="{{ old('attachment_links.0.url') }}"
+                                                placeholder="https://drive.google.com/... atau tautan bukti dukung"
+                                                class="w-full rounded-xl border-slate-200 bg-white text-xs text-slate-700 font-medium px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                                            >
+                                        </div>
+                                        <div class="sm:col-span-5">
+                                            <input
+                                                type="text"
+                                                name="attachment_links[0][label]"
+                                                value="{{ old('attachment_links.0.label') }}"
+                                                maxlength="200"
+                                                placeholder="Judul link (opsional, mis: Notulen Rapat)"
+                                                class="w-full rounded-xl border-slate-200 bg-white text-xs text-slate-700 font-medium px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                                            >
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="text-[10px] text-indigo-700/80 font-medium">
+                                    💡 Gunakan tautan Google Drive, OneDrive, situs resmi, atau penyimpanan cloud lainnya. Tautan harus diawali <b>https://</b> atau <b>http://</b>.
+                                </p>
+                            </div>
+
                             <style>
                                 input.doc-file-input::file-selector-button {
                                     background-color: #003366;
@@ -526,16 +603,6 @@
                                     background-color: #ea580c;
                                 }
                             </style>
-
-                            <label class="inline-flex items-start gap-2 pt-1 cursor-pointer select-none">
-                                <input type="checkbox" name="merge_pdf_attachments" value="1" class="mt-0.5 rounded border-gray-300 text-sipega-navy focus:ring-sipega-orange">
-                                <span class="text-[11px] font-bold text-slate-700 leading-snug">
-                                    Gabungkan lampiran PDF ke PDF Utama e-Kinerja
-                                    <span class="block text-[10px] font-normal text-gray-500">
-                                        Jika tidak dicentang, PDF disimpan terpisah yang rapi. Jika dicentang namun PDF ber-TTE/terkompresi tinggi, sistem otomatis menyimpannya terpisah agar tetap valid &amp; aman.
-                                    </span>
-                                </span>
-                            </label>
                         </div>
                     </div>
 
@@ -722,49 +789,71 @@
                                                             Lampiran ({{ $item->attachments->count() }}/3):
                                                         </div>
                                                         @foreach($item->attachments as $att)
-                                                            @php
-                                                                $extBadgeColor = match($att->extension) {
-                                                                    'pdf' => 'bg-rose-100 text-rose-700 border-rose-200',
-                                                                    'doc', 'docx' => 'bg-blue-100 text-blue-700 border-blue-200',
-                                                                    'xls', 'xlsx' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
-                                                                    default => 'bg-slate-100 text-slate-700 border-slate-200',
-                                                                };
-                                                            @endphp
-                                                            <div class="bg-slate-50 border border-slate-200 rounded-lg p-1.5 text-[10px] space-y-1">
-                                                                <div class="flex items-center justify-between gap-1">
-                                                                    <span class="px-1.5 py-0.5 rounded border text-[8px] font-black uppercase {{ $extBadgeColor }}">{{ $att->extension }}</span>
-                                                                    <span class="truncate font-bold text-slate-700 flex-1" title="{{ $att->original_name }} ({{ $att->human_size }})">{{ $att->original_name }}</span>
-                                                                    <span class="text-[8px] text-slate-400 shrink-0">{{ $att->human_size }}</span>
-                                                                </div>
-                                                                <div class="flex items-center justify-between gap-1 flex-wrap">
-                                                                    <span class="text-[8px] font-bold {{ $att->merge_status === 'merged' ? 'text-emerald-600' : ($att->merge_status === 'fallback_separate' ? 'text-amber-600' : 'text-slate-500') }}" title="{{ $att->merge_note }}">
-                                                                        @if($att->merge_status === 'merged')
-                                                                            ✓ Tergabung PDF
-                                                                        @elseif($att->merge_status === 'fallback_separate')
-                                                                            ⚠ Terpisah (TTE/Aman)
-                                                                        @else
-                                                                            • Terpisah
-                                                                        @endif
-                                                                    </span>
-                                                                    <div class="flex items-center gap-1">
-                                                                        @if($att->extension === 'pdf')
-                                                                            <a href="{{ route('agenda.attachments.preview', $att->id) }}" target="_blank" title="Lihat PDF" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-bold text-blue-600 hover:bg-blue-50">Lihat</a>
-                                                                            <form action="{{ route('agenda.attachments.toggle_merge', $att->id) }}" method="POST" class="inline">
+                                                            @if($att->isLink())
+                                                                <div class="bg-indigo-50/60 border border-indigo-200 rounded-lg p-1.5 text-[10px] space-y-1">
+                                                                    <div class="flex items-center justify-between gap-1">
+                                                                        <span class="px-1.5 py-0.5 rounded border text-[8px] font-black uppercase bg-indigo-100 text-indigo-700 border-indigo-200">LINK</span>
+                                                                        <span class="truncate font-bold text-indigo-900 flex-1" title="{{ $att->safe_external_url }}">{{ $att->original_name }}</span>
+                                                                    </div>
+                                                                    <div class="flex items-center justify-between gap-1 flex-wrap">
+                                                                        <span class="text-[8px] font-bold text-indigo-600">• Tautan Eksternal</span>
+                                                                        <div class="flex items-center gap-1">
+                                                                            @if($att->safe_external_url)
+                                                                                <a href="{{ $att->safe_external_url }}" target="_blank" rel="noopener noreferrer" title="Buka Tautan" class="px-1.5 py-0.5 bg-indigo-600 text-white rounded text-[9px] font-bold hover:bg-indigo-700">Buka ↗</a>
+                                                                            @endif
+                                                                            <form action="{{ route('agenda.attachments.destroy', $att->id) }}" method="POST" class="inline" onsubmit="return confirm('Hapus tautan lampiran ini?');">
                                                                                 @csrf
-                                                                                <button type="submit" title="{{ $att->merge_into_pdf ? 'Pisahkan dari PDF Utama' : 'Gabungkan ke PDF Utama' }}" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                                                                                    {{ $att->merge_into_pdf ? 'Pisah' : 'Gabung' }}
-                                                                                </button>
+                                                                                @method('DELETE')
+                                                                                <button type="submit" title="Hapus Lampiran Link" class="px-1.5 py-0.5 bg-rose-50 text-rose-600 border border-rose-200 rounded text-[9px] font-bold hover:bg-rose-100 cursor-pointer">✕</button>
                                                                             </form>
-                                                                        @endif
-                                                                        <a href="{{ route('agenda.attachments.download', $att->id) }}" title="Unduh Dokumen" class="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[9px] font-bold hover:bg-emerald-700">Unduh</a>
-                                                                        <form action="{{ route('agenda.attachments.destroy', $att->id) }}" method="POST" class="inline" onsubmit="return confirm('Hapus lampiran dokumen ini dari server?');">
-                                                                            @csrf
-                                                                            @method('DELETE')
-                                                                            <button type="submit" title="Hapus Lampiran" class="px-1.5 py-0.5 bg-rose-50 text-rose-600 border border-rose-200 rounded text-[9px] font-bold hover:bg-rose-100 cursor-pointer">✕</button>
-                                                                        </form>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
-                                                            </div>
+                                                            @else
+                                                                @php
+                                                                    $extBadgeColor = match($att->extension) {
+                                                                        'pdf' => 'bg-rose-100 text-rose-700 border-rose-200',
+                                                                        'doc', 'docx' => 'bg-blue-100 text-blue-700 border-blue-200',
+                                                                        'xls', 'xlsx' => 'bg-emerald-100 text-emerald-700 border-emerald-200',
+                                                                        default => 'bg-slate-100 text-slate-700 border-slate-200',
+                                                                    };
+                                                                @endphp
+                                                                <div class="bg-slate-50 border border-slate-200 rounded-lg p-1.5 text-[10px] space-y-1">
+                                                                    <div class="flex items-center justify-between gap-1">
+                                                                        <span class="px-1.5 py-0.5 rounded border text-[8px] font-black uppercase {{ $extBadgeColor }}">{{ $att->extension }}</span>
+                                                                        <span class="truncate font-bold text-slate-700 flex-1" title="{{ $att->original_name }} ({{ $att->human_size }})">{{ $att->original_name }}</span>
+                                                                        <span class="text-[8px] text-slate-400 shrink-0">{{ $att->human_size }}</span>
+                                                                    </div>
+                                                                    <div class="flex items-center justify-between gap-1 flex-wrap">
+                                                                        <span class="text-[8px] font-bold {{ $att->merge_status === 'merged' ? 'text-emerald-600' : ($att->merge_status === 'fallback_separate' ? 'text-amber-600' : 'text-slate-500') }}" title="{{ $att->merge_note }}">
+                                                                            @if($att->merge_status === 'merged')
+                                                                                ✓ Tergabung PDF
+                                                                            @elseif($att->merge_status === 'fallback_separate')
+                                                                                ⚠ Terpisah (TTE/Aman)
+                                                                            @else
+                                                                                • Terpisah
+                                                                            @endif
+                                                                        </span>
+                                                                        <div class="flex items-center gap-1">
+                                                                            @if($att->extension === 'pdf')
+                                                                                <a href="{{ route('agenda.attachments.preview', $att->id) }}" target="_blank" title="Lihat PDF" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-bold text-blue-600 hover:bg-blue-50">Lihat</a>
+                                                                                <form action="{{ route('agenda.attachments.toggle_merge', $att->id) }}" method="POST" class="inline">
+                                                                                    @csrf
+                                                                                    <button type="submit" title="{{ $att->merge_into_pdf ? 'Pisahkan dari PDF Utama' : 'Gabungkan ke PDF Utama' }}" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                                                                        {{ $att->merge_into_pdf ? 'Pisah' : 'Gabung' }}
+                                                                                    </button>
+                                                                                </form>
+                                                                            @endif
+                                                                            <a href="{{ route('agenda.attachments.download', $att->id) }}" title="Unduh Dokumen" class="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[9px] font-bold hover:bg-emerald-700">Unduh</a>
+                                                                            <form action="{{ route('agenda.attachments.destroy', $att->id) }}" method="POST" class="inline" onsubmit="return confirm('Hapus lampiran dokumen ini dari server?');">
+                                                                                @csrf
+                                                                                @method('DELETE')
+                                                                                <button type="submit" title="Hapus Lampiran" class="px-1.5 py-0.5 bg-rose-50 text-rose-600 border border-rose-200 rounded text-[9px] font-bold hover:bg-rose-100 cursor-pointer">✕</button>
+                                                                            </form>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            @endif
                                                         @endforeach
                                                     </div>
                                                 @endif
@@ -848,6 +937,10 @@
                                             <input type="checkbox" name="items[{{ $item->id }}][merge_pdf_attachments]" value="1" class="rounded border-white/30 bg-white/10 text-sipega-orange focus:ring-0">
                                             <span>Gabungkan PDF ke PDF utama</span>
                                         </label>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+                                        <input type="url" name="items[{{ $item->id }}][attachment_links][0][url]" placeholder="🔗 Alternatif lampiran link (https://...)" class="sm:col-span-8 bg-white/10 border border-white/10 rounded-xl text-[11px] text-white placeholder-white/35 px-2.5 py-1.5 font-medium focus:border-sipega-orange focus:ring-0">
+                                        <input type="text" name="items[{{ $item->id }}][attachment_links][0][label]" maxlength="200" placeholder="Label link (opsional)" class="sm:col-span-4 bg-white/10 border border-white/10 rounded-xl text-[11px] text-white placeholder-white/35 px-2.5 py-1.5 font-medium focus:border-sipega-orange focus:ring-0">
                                     </div>
                                 </div>
                             @endforeach
@@ -1466,6 +1559,30 @@
             showToast('Slot foto #' + (currentSlots + 1) + ' ditambahkan.');
         }
 
+        // Switch tab alternatif lampiran: Upload Dokumen vs Lampiran Link
+        function switchAttachmentMode(mode) {
+            const filePanel = document.getElementById('attachmentFilePanel');
+            const linkPanel = document.getElementById('attachmentLinkPanel');
+            const tabFile = document.getElementById('tabAttachFile');
+            const tabLink = document.getElementById('tabAttachLink');
+            const btnAddDoc = document.getElementById('btnAddDocumentSlot');
+            const btnAddLink = document.getElementById('btnAddLinkSlot');
+            if (!filePanel || !linkPanel || !tabFile || !tabLink) return;
+
+            const isLink = mode === 'link';
+            filePanel.classList.toggle('hidden', isLink);
+            linkPanel.classList.toggle('hidden', !isLink);
+            if (btnAddDoc) btnAddDoc.classList.toggle('hidden', isLink);
+            if (btnAddLink) btnAddLink.classList.toggle('hidden', !isLink);
+
+            tabFile.className = isLink
+                ? 'px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer text-slate-600 hover:text-sipega-navy'
+                : 'px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer bg-sipega-navy text-white shadow-sm';
+            tabLink.className = isLink
+                ? 'px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer bg-indigo-600 text-white shadow-sm'
+                : 'px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer text-slate-600 hover:text-sipega-navy';
+        }
+
         // Tambah slot dokumen pendukung (maks 3 per kegiatan)
         function addDocumentSlot() {
             const container = document.getElementById('documentSlotsContainer');
@@ -1491,6 +1608,46 @@
             `;
             container.appendChild(newSlot);
             showToast('Slot dokumen #' + (currentSlots + 1) + ' ditambahkan.');
+        }
+
+        // Tambah slot lampiran link pendukung (maks 3 per kegiatan)
+        let nextLinkSlotIndex = 1;
+        function addLinkSlot() {
+            const container = document.getElementById('linkSlotsContainer');
+            if (!container) return;
+            const currentSlots = container.querySelectorAll('.link-slot').length;
+            if (currentSlots >= 3) {
+                showToast('Maksimal 3 tautan lampiran per kegiatan.');
+                return;
+            }
+
+            const idx = nextLinkSlotIndex++;
+            const newSlot = document.createElement('div');
+            newSlot.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 items-center link-slot';
+            newSlot.innerHTML = `
+                <div class="sm:col-span-7">
+                    <input
+                        type="url"
+                        name="attachment_links[${idx}][url]"
+                        placeholder="https://drive.google.com/... atau tautan bukti dukung"
+                        class="w-full rounded-xl border-slate-200 bg-white text-xs text-slate-700 font-medium px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                </div>
+                <div class="sm:col-span-5 flex items-center gap-2">
+                    <input
+                        type="text"
+                        name="attachment_links[${idx}][label]"
+                        maxlength="200"
+                        placeholder="Judul link (opsional)"
+                        class="w-full rounded-xl border-slate-200 bg-white text-xs text-slate-700 font-medium px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                    <button type="button" onclick="this.closest('.link-slot').remove()" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition border border-rose-200 shrink-0 cursor-pointer" title="Hapus slot link ini">
+                        ✕
+                    </button>
+                </div>
+            `;
+            container.appendChild(newSlot);
+            showToast('Slot link #' + (currentSlots + 1) + ' ditambahkan.');
         }
 
         // Smart parser untuk mendeteksi "jam 8 sampai jam 10", "pukul 09.00 hingga 11.30", dll.
@@ -1533,6 +1690,9 @@
             if (urlParams.get('open_drive') === '1' || window.location.hash === '#driveModal') {
                 openModal('driveModal');
             }
+            @if($errors->has('attachment_links') || old('attachment_links.0.url'))
+                switchAttachmentMode('link');
+            @endif
         });
     </script>
 </x-app-layout>

@@ -94,8 +94,10 @@ class AgendaDocumentAttachmentTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('daily_agenda_item_id');
             $table->unsignedBigInteger('user_id');
+            $table->string('attachment_type', 16)->default('file');
             $table->string('original_name');
-            $table->string('stored_path');
+            $table->string('stored_path')->nullable();
+            $table->text('external_url')->nullable();
             $table->string('extension', 16);
             $table->string('mime_type', 120);
             $table->unsignedBigInteger('size_bytes');
@@ -283,5 +285,59 @@ class AgendaDocumentAttachmentTest extends TestCase
             'document_files' => $docs,
         ])->assertSessionHasErrors('document_files');
         $this->assertSame(0, DailyAgendaAttachment::count());
+    }
+
+    public function test_link_attachment_as_alternative_and_security_validation(): void
+    {
+        $pegawai = $this->createUser('Pegawai');
+
+        // 1. Tolak protokol berbahaya (javascript:)
+        $this->actingAs($pegawai)->post(route('agenda.quick_add'), [
+            'date' => '2026-12-15',
+            'plan_description' => 'Uji Keamanan Link Berbahaya',
+            'attachment_links' => [
+                ['url' => 'javascript:alert(1)', 'label' => 'Bahaya'],
+            ],
+        ])->assertSessionHasErrors('attachment_links');
+        $this->assertSame(0, DailyAgendaAttachment::count());
+
+        // 2. Simpan lampiran link yang valid
+        $this->actingAs($pegawai)->post(route('agenda.quick_add'), [
+            'date' => '2026-12-15',
+            'plan_description' => 'Koordinasi Penyusunan Modul',
+            'realization_notes' => 'Draft modul tersimpan di Google Drive.',
+            'attachment_links' => [
+                ['url' => 'https://drive.google.com/file/d/abc123/view', 'label' => 'Draft Modul'],
+                ['url' => 'https://docs.google.com/document/d/xyz789/edit', 'label' => ''],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $item = DailyAgendaItem::with('attachments')->firstOrFail();
+        $this->assertCount(2, $item->attachments);
+
+        $firstLink = $item->attachments->firstWhere('original_name', 'Draft Modul');
+        $this->assertNotNull($firstLink);
+        $this->assertTrue($firstLink->isLink());
+        $this->assertSame('https://drive.google.com/file/d/abc123/view', $firstLink->external_url);
+        $this->assertSame('Tautan', $firstLink->human_size);
+        $this->assertNull($firstLink->stored_path);
+
+        // Route download/preview mengarahkan aman ke tautan eksternal
+        $this->actingAs($pegawai)
+            ->get(route('agenda.attachments.download', $firstLink->id))
+            ->assertRedirect('https://drive.google.com/file/d/abc123/view');
+
+        // Toggle merge ditolak untuk lampiran link
+        $this->actingAs($pegawai)
+            ->post(route('agenda.attachments.toggle_merge', $firstLink->id))
+            ->assertSessionHas('error');
+
+        // Hapus tautan tanpa error storage
+        $this->actingAs($pegawai)
+            ->delete(route('agenda.attachments.destroy', $firstLink->id))
+            ->assertRedirect();
+        $this->assertDatabaseMissing('daily_agenda_attachments', ['id' => $firstLink->id]);
+
+        @unlink(storage_path('app/public/' . $item->proof_file_path));
     }
 }

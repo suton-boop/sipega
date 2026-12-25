@@ -230,6 +230,9 @@ class AgendaController extends Controller
             'proof_files.*' => 'nullable|file|extensions:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:10240',
             'document_files' => 'nullable|array|max:' . AgendaDocumentService::MAX_FILES_PER_ITEM,
             'document_files.*' => 'nullable|file|extensions:pdf,doc,docx,xls,xlsx|max:' . AgendaDocumentService::MAX_FILE_KB,
+            'attachment_links' => 'nullable|array|max:' . AgendaDocumentService::MAX_FILES_PER_ITEM,
+            'attachment_links.*.url' => 'nullable|string|max:2048',
+            'attachment_links.*.label' => 'nullable|string|max:200',
             'merge_pdf_attachments' => 'nullable|boolean',
         ]);
 
@@ -258,7 +261,24 @@ class AgendaController extends Controller
             }
         }
 
-        // Validasi keamanan & kuota dokumen lebih dulu sebelum menyentuh DB
+        // Kumpulkan & validasi tautan lampiran alternatif
+        $linkEntries = [];
+        foreach ((array) $request->input('attachment_links', []) as $linkRow) {
+            if (!is_array($linkRow)) {
+                continue;
+            }
+            $rawUrl = trim((string) ($linkRow['url'] ?? ''));
+            if ($rawUrl === '') {
+                continue;
+            }
+            try {
+                $linkEntries[] = $docService->assertValidLink($rawUrl, $linkRow['label'] ?? null);
+            } catch (\RuntimeException $e) {
+                return back()->withErrors(['attachment_links' => $e->getMessage()])->withInput();
+            }
+        }
+
+        // Validasi keamanan & kuota lampiran (berkas + link) lebih dulu sebelum menyentuh DB
         $existingTarget = null;
         if ($request->filled('item_id')) {
             $existingTarget = DailyAgendaItem::whereHas('dailyAgenda', function ($q) use ($user) {
@@ -266,9 +286,9 @@ class AgendaController extends Controller
             })->find($request->item_id);
         }
         $existingAttachmentCount = $existingTarget ? $existingTarget->attachments()->count() : 0;
-        if ($existingAttachmentCount + count($docFiles) > AgendaDocumentService::MAX_FILES_PER_ITEM) {
+        if ($existingAttachmentCount + count($docFiles) + count($linkEntries) > AgendaDocumentService::MAX_FILES_PER_ITEM) {
             return back()
-                ->withErrors(['document_files' => 'Maksimal ' . AgendaDocumentService::MAX_FILES_PER_ITEM . ' dokumen lampiran per kegiatan (tersisa ' . max(0, AgendaDocumentService::MAX_FILES_PER_ITEM - $existingAttachmentCount) . ' slot).'])
+                ->withErrors(['document_files' => 'Maksimal ' . AgendaDocumentService::MAX_FILES_PER_ITEM . ' lampiran (berkas/link) per kegiatan (tersisa ' . max(0, AgendaDocumentService::MAX_FILES_PER_ITEM - $existingAttachmentCount) . ' slot).'])
                 ->withInput();
         }
         foreach ($docFiles as $docFile) {
@@ -355,11 +375,14 @@ class AgendaController extends Controller
             foreach ($docFiles as $docFile) {
                 $docService->storeForItem($existingTarget, $user, $docFile, $mergePdf);
             }
+            foreach ($linkEntries as $linkEntry) {
+                $docService->storeLinkForItem($existingTarget, $user, $linkEntry['url'], $linkEntry['label']);
+            }
 
             // Otomatis hasilkan & unggah PDF Bukti Dukung ke Google Drive dengan seluruh foto & lampiran PDF opsional
             $this->generateItemEvidencePdf($existingTarget, $photoPaths);
 
-            return back()->with('success', 'Kegiatan agenda berhasil diperbarui, lampiran tersimpan aman di server privat & PDF bukti dukung siap digunakan!');
+            return back()->with('success', 'Kegiatan agenda berhasil diperbarui, lampiran tersimpan aman & PDF bukti dukung siap digunakan!');
         }
 
         $item = DailyAgendaItem::create([
@@ -378,11 +401,14 @@ class AgendaController extends Controller
         foreach ($docFiles as $docFile) {
             $docService->storeForItem($item, $user, $docFile, $mergePdf);
         }
+        foreach ($linkEntries as $linkEntry) {
+            $docService->storeLinkForItem($item, $user, $linkEntry['url'], $linkEntry['label']);
+        }
 
         // Otomatis hasilkan & unggah PDF Bukti Dukung ke Google Drive dengan seluruh foto & lampiran PDF opsional
         $this->generateItemEvidencePdf($item, $photoPaths);
 
-        return back()->with('success', 'Kegiatan baru berhasil dicatat, lampiran tersimpan aman di server privat & PDF bukti dukung siap digunakan!');
+        return back()->with('success', 'Kegiatan baru berhasil dicatat, lampiran tersimpan aman & PDF bukti dukung siap digunakan!');
     }
 
     /**
@@ -627,6 +653,14 @@ class AgendaController extends Controller
     {
         $this->authorizeAttachmentAccess($attachment, false);
 
+        if ($attachment->isLink()) {
+            $safeUrl = $attachment->safe_external_url;
+            if (!$safeUrl) {
+                abort(404, 'Tautan lampiran tidak valid.');
+            }
+            return redirect()->away($safeUrl);
+        }
+
         if (!Storage::disk('local')->exists($attachment->stored_path)) {
             abort(404, 'Berkas lampiran tidak ditemukan di server.');
         }
@@ -643,6 +677,14 @@ class AgendaController extends Controller
     public function previewAttachment(DailyAgendaAttachment $attachment)
     {
         $this->authorizeAttachmentAccess($attachment, false);
+
+        if ($attachment->isLink()) {
+            $safeUrl = $attachment->safe_external_url;
+            if (!$safeUrl) {
+                abort(404, 'Tautan lampiran tidak valid.');
+            }
+            return redirect()->away($safeUrl);
+        }
 
         if ($attachment->extension !== 'pdf') {
             return $this->downloadAttachment($attachment);
@@ -666,6 +708,10 @@ class AgendaController extends Controller
     public function toggleAttachmentMerge(DailyAgendaAttachment $attachment)
     {
         $this->authorizeAttachmentAccess($attachment, true);
+
+        if ($attachment->isLink()) {
+            return back()->with('error', 'Lampiran berupa tautan tidak dapat digabungkan ke PDF utama.');
+        }
 
         if ($attachment->extension !== 'pdf') {
             return back()->with('error', 'Hanya berkas PDF yang dapat digabungkan ke PDF utama.');
@@ -767,20 +813,42 @@ class AgendaController extends Controller
             'items.*.end_time' => 'nullable|string',
             'items.*.document_files' => 'nullable|array|max:' . AgendaDocumentService::MAX_FILES_PER_ITEM,
             'items.*.document_files.*' => 'nullable|file|extensions:pdf,doc,docx,xls,xlsx|max:' . AgendaDocumentService::MAX_FILE_KB,
+            'items.*.attachment_links' => 'nullable|array|max:' . AgendaDocumentService::MAX_FILES_PER_ITEM,
+            'items.*.attachment_links.*.url' => 'nullable|string|max:2048',
+            'items.*.attachment_links.*.label' => 'nullable|string|max:200',
             'items.*.merge_pdf_attachments' => 'nullable|boolean',
             'proof_file' => 'nullable|file|extensions:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:10240',
         ]);
 
         $docService = new AgendaDocumentService();
+        $validatedLinksByItem = [];
 
-        // Validasi keamanan dokumen per item sebelum memodifikasi database
+        // Validasi keamanan dokumen & tautan per item sebelum memodifikasi database
         foreach ($request->items as $itemId => $data) {
             $itemObj = DailyAgendaItem::where('id', $itemId)->where('daily_agenda_id', $agenda->id)->first();
             $itemFiles = $request->file("items.{$itemId}.document_files") ?? [];
             $itemFiles = is_array($itemFiles) ? array_values(array_filter($itemFiles)) : [];
-            if ($itemObj && !empty($itemFiles)) {
-                if ($itemObj->attachments()->count() + count($itemFiles) > AgendaDocumentService::MAX_FILES_PER_ITEM) {
-                    return back()->with('error', 'Maksimal ' . AgendaDocumentService::MAX_FILES_PER_ITEM . ' dokumen lampiran per kegiatan.');
+
+            $itemLinks = [];
+            foreach ((array) ($data['attachment_links'] ?? []) as $linkRow) {
+                if (!is_array($linkRow)) {
+                    continue;
+                }
+                $rawUrl = trim((string) ($linkRow['url'] ?? ''));
+                if ($rawUrl === '') {
+                    continue;
+                }
+                try {
+                    $itemLinks[] = $docService->assertValidLink($rawUrl, $linkRow['label'] ?? null);
+                } catch (\RuntimeException $e) {
+                    return back()->with('error', $e->getMessage());
+                }
+            }
+            $validatedLinksByItem[$itemId] = $itemLinks;
+
+            if ($itemObj && (!empty($itemFiles) || !empty($itemLinks))) {
+                if ($itemObj->attachments()->count() + count($itemFiles) + count($itemLinks) > AgendaDocumentService::MAX_FILES_PER_ITEM) {
+                    return back()->with('error', 'Maksimal ' . AgendaDocumentService::MAX_FILES_PER_ITEM . ' lampiran (berkas/link) per kegiatan.');
                 }
                 foreach ($itemFiles as $docFile) {
                     try {
@@ -885,6 +953,9 @@ class AgendaController extends Controller
                 $mergePdfItem = $request->boolean("items.{$itemId}.merge_pdf_attachments");
                 foreach ($itemFiles as $docFile) {
                     $docService->storeForItem($item, $user, $docFile, $mergePdfItem);
+                }
+                foreach ($validatedLinksByItem[$itemId] ?? [] as $linkEntry) {
+                    $docService->storeLinkForItem($item, $user, $linkEntry['url'], $linkEntry['label']);
                 }
 
                 // Otomatis hasilkan & perbarui PDF Bukti Dukung resmi yang memuat catatan realisasi & unggah ke Google Drive

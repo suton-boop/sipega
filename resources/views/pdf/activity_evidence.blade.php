@@ -317,10 +317,25 @@
                 @foreach($attachments as $idx => $att)
                     <tr>
                         <td style="text-align: center;">{{ $idx + 1 }}</td>
-                        <td><strong>{{ $att->original_name }}</strong></td>
-                        <td style="text-transform: uppercase;">{{ $att->extension }} ({{ $att->human_size }})</td>
                         <td>
-                            @if($att->extension === 'pdf' && $att->merge_into_pdf)
+                            <strong>{{ $att->original_name }}</strong>
+                            @if($att->isLink() && $att->safe_external_url)
+                                <div style="font-size: 7.5pt; color: #1d4ed8; word-break: break-all;">
+                                    <a href="{{ $att->safe_external_url }}" style="color: #1d4ed8; text-decoration: underline;">{{ $att->safe_external_url }}</a>
+                                </div>
+                            @endif
+                        </td>
+                        <td style="text-transform: uppercase;">
+                            @if($att->isLink())
+                                LINK
+                            @else
+                                {{ $att->extension }} ({{ $att->human_size }})
+                            @endif
+                        </td>
+                        <td>
+                            @if($att->isLink())
+                                Tautan eksternal (buka via browser)
+                            @elseif($att->extension === 'pdf' && $att->merge_into_pdf)
                                 Dilampirkan di PDF Utama / Unduhan SIPEGA
                             @else
                                 Tersedia sebagai berkas unduhan di SIPEGA
