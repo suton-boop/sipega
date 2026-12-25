@@ -225,6 +225,10 @@ class MeetingController extends Controller
             return back()->with('error', 'Pilih minimal satu status usulan (Izin / Tanpa Keterangan / Hadir) sebelum mengajukan ke Pimpinan.');
         }
 
+        try {
+            (new \App\Services\NotificationService())->notifyMeetingStatusSubmitted($meeting, $submittedCount, $user);
+        } catch (\Throwable $e) {}
+
         return back()->with('success', "{$submittedCount} usulan status peserta berhasil diajukan ke Pimpinan untuk persetujuan.");
     }
 
@@ -262,6 +266,9 @@ class MeetingController extends Controller
                     'approval_note' => $request->input('approval_note') ?: 'Disetujui pimpinan',
                     'discipline_score' => $finalStatus === 'Hadir' && $p->discipline_score === null ? 100 : $p->discipline_score,
                 ]);
+                try {
+                    (new \App\Services\NotificationService())->notifyMeetingStatusDecided($p, $user);
+                } catch (\Throwable $e) {}
             }
 
             return back()->with('success', "{$pending->count()} usulan status peserta berhasil disetujui sekaligus.");
@@ -290,6 +297,10 @@ class MeetingController extends Controller
                 'discipline_score' => $finalStatus === 'Hadir' && $participant->discipline_score === null ? 100 : $participant->discipline_score,
             ]);
 
+            try {
+                (new \App\Services\NotificationService())->notifyMeetingStatusDecided($participant, $user);
+            } catch (\Throwable $e) {}
+
             return back()->with('success', "Status peserta berhasil disetujui menjadi '{$finalStatus}'.");
         }
 
@@ -299,6 +310,10 @@ class MeetingController extends Controller
             'approved_at' => $now,
             'approval_note' => $request->input('approval_note') ?: 'Ditolak pimpinan — silakan tinjau ulang',
         ]);
+
+        try {
+            (new \App\Services\NotificationService())->notifyMeetingStatusDecided($participant, $user);
+        } catch (\Throwable $e) {}
 
         return back()->with('success', 'Usulan status peserta ditolak dan dikembalikan ke panitia untuk ditinjau ulang.');
     }
@@ -317,7 +332,7 @@ class MeetingController extends Controller
             'token' => $meeting->current_qr_token,
             'lat' => $meeting->gps_lat,
             'lng' => $meeting->gps_lng,
-            'radius' => $meeting->geofence_radius ?? 50
+            'radius' => $meeting->geofence_radius ?? 100
         ]);
 
         $qrCode = QrCode::size(400)->color(0, 51, 102)->format('svg')->generate($qrData);
@@ -333,8 +348,9 @@ class MeetingController extends Controller
         $request->validate([
             'meeting_id' => 'required|exists:meetings,id',
             'token' => 'required',
-            'lat' => 'required|numeric',
-            'lng' => 'required|numeric',
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+            'accuracy' => 'nullable|numeric|min:0',
             'device_id' => 'required'
         ]);
 
@@ -347,30 +363,59 @@ class MeetingController extends Controller
 
         $meeting = Meeting::findOrFail($request->meeting_id);
         
-        // Validasi Jam Buka/Tutup
-        $nowTime = now()->format('H:i:s');
-        if ($meeting->open_time && $nowTime < $meeting->open_time) {
-            return response()->json(['success' => false, 'message' => "Presensi SIPEGA belum dibuka."], 403);
+        // Validasi Jam Buka/Tutup (selalu menggunakan zona waktu WITA / Asia/Makassar)
+        $nowDt = now('Asia/Makassar');
+        $nowTime = $nowDt->format('H:i:s');
+        if ($meeting->open_time) {
+            $openTime = strlen(trim((string) $meeting->open_time)) === 5
+                ? trim((string) $meeting->open_time) . ':00'
+                : trim((string) $meeting->open_time);
+            if ($nowTime < $openTime) {
+                return response()->json(['success' => false, 'message' => "Presensi SIPEGA belum dibuka (buka pukul {$openTime} WITA)."], 403);
+            }
         }
-        if ($meeting->close_time && $nowTime > $meeting->close_time) {
-            return response()->json(['success' => false, 'message' => "Presensi SIPEGA sudah ditutup."], 403);
+        if ($meeting->close_time) {
+            $closeTime = strlen(trim((string) $meeting->close_time)) === 5
+                ? trim((string) $meeting->close_time) . ':00'
+                : trim((string) $meeting->close_time);
+            if ($nowTime > $closeTime) {
+                return response()->json(['success' => false, 'message' => "Presensi SIPEGA sudah ditutup (tutup pukul {$closeTime} WITA)."], 403);
+            }
         }
 
-        if ($meeting->current_qr_token !== $request->token) {
+        if (!$meeting->current_qr_token || !hash_equals((string) $meeting->current_qr_token, (string) $request->token)) {
             return response()->json(['success' => false, 'message' => 'QR Code kedaluwarsa.'], 403);
         }
 
-        // Geofence Check
-        $distance = $this->calculateDistance($meeting->gps_lat, $meeting->gps_lng, $request->lat, $request->lng);
-        if ($distance > ($meeting->geofence_radius ?? 100)) {
-            return response()->json(['success' => false, 'message' => "Posisi terlalu jauh (" . round($distance, 1) . "m). SIPEGA melacak Anda berada " . round($distance - ($meeting->geofence_radius ?? 100), 1) . "m di luar area yang diizinkan."], 403);
+        // Geofence Check (dengan fallback koordinat Master Lokasi & toleransi akurasi GPS dalam ruangan)
+        [$targetLat, $targetLng] = $this->resolveMeetingCoordinates($meeting);
+        $baseRadius = max(20.0, (float) ($meeting->geofence_radius ?: 100));
+        $reportedAccuracy = $request->filled('accuracy') && is_numeric($request->accuracy)
+            ? max(0.0, (float) $request->accuracy)
+            : 0.0;
+        // Batasi toleransi akurasi maksimal 75m agar tidak bisa disalahgunakan untuk mem-bypass geofence
+        $accuracyTolerance = min($reportedAccuracy, 75.0);
+        $effectiveRadius = $baseRadius + $accuracyTolerance;
+
+        if ($targetLat !== null && $targetLng !== null) {
+            $distance = $this->calculateDistance($targetLat, $targetLng, (float) $request->lat, (float) $request->lng);
+            if ($distance > $effectiveRadius) {
+                $selisih = round($distance - $effectiveRadius, 1);
+                $accInfo = $reportedAccuracy > 0 ? ", akurasi GPS ±" . round($reportedAccuracy, 1) . "m" : '';
+                return response()->json([
+                    'success' => false,
+                    'message' => "Posisi di luar area (" . round($distance, 1) . "m dari titik rapat, batas " . round($baseRadius, 0) . "m" . ($accuracyTolerance > 0 ? " + toleransi " . round($accuracyTolerance, 0) . "m" : '') . "{$accInfo}). Anda berada {$selisih}m di luar area yang diizinkan. Pastikan GPS HP dalam mode akurasi tinggi dan coba scan ulang."
+                ], 403);
+            }
         }
 
         // --- LOGIKA KEDISIPLINAN RAPAT SIPEGA ---
-        $startTime = Carbon::parse($meeting->date . ' ' . $meeting->start_time);
-        $checkInTime = now();
-        $diffMinutes = $startTime->diffInMinutes($checkInTime, false); // Positif jika terlambat
-        
+        $meetingDateStr = Carbon::parse($meeting->date)->format('Y-m-d');
+        $meetingStartStr = $meeting->start_time ? trim((string) $meeting->start_time) : '00:00:00';
+        $startTime = Carbon::parse($meetingDateStr . ' ' . $meetingStartStr, 'Asia/Makassar');
+        $checkInTime = $nowDt;
+        $diffMinutes = (int) round($startTime->diffInMinutes($checkInTime, false)); // Positif jika terlambat
+
         // Jika datang sebelum rapat, skor 100. Jika telat, potong skor.
         $disciplineScore = 100;
         if ($diffMinutes > 0) {
@@ -382,17 +427,19 @@ class MeetingController extends Controller
             ['meeting_id' => $meeting->id, 'user_id' => $user->id],
             [
                 'check_in_time' => $checkInTime,
-                'check_in_lat' => $request->lat,
-                'check_in_lng' => $request->lng,
+                'check_in_lat' => (float) $request->lat,
+                'check_in_lng' => (float) $request->lng,
                 'is_valid' => true
             ]
         );
 
-        // Update Tabel Peserta Rapat (Jika ada di daftar undangan)
+        // Update Tabel Peserta Rapat (dan bersihkan usulan pending lama bila peserta akhirnya berhasil scan)
         MeetingParticipant::updateOrCreate(
             ['meeting_id' => $meeting->id, 'user_id' => $user->id],
             [
                 'status' => 'Hadir',
+                'proposed_status' => null,
+                'approval_status' => 'none',
                 'discipline_score' => $disciplineScore,
                 'remark' => $diffMinutes > 0 ? "Terlambat {$diffMinutes} Menit" : "Tepat Waktu"
             ]
@@ -401,12 +448,50 @@ class MeetingController extends Controller
         return response()->json(['success' => true, 'message' => "Presensi SIPEGA Berhasil. Skor Disiplin: {$disciplineScore}."]);
     }
 
-    private function calculateDistance($lat1, $lon1, $lat2, $lon2)
+    private function normalizeCoordinate($value, float $min, float $max): ?float
     {
-        $earthRadius = 6371000;
-        $latFrom = deg2rad($lat1); $lonFrom = deg2rad($lon1);
-        $latTo = deg2rad($lat2); $lonTo = deg2rad($lon2);
-        $angle = 2 * asin(sqrt(pow(sin(($latTo - $latFrom) / 2), 2) + cos($latFrom) * cos($latTo) * pow(sin(($lonTo - $lonFrom) / 2), 2)));
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $normalized = str_replace(',', '.', trim((string) $value));
+        if (!is_numeric($normalized)) {
+            return null;
+        }
+        $float = (float) $normalized;
+        if ($float < $min || $float > $max) {
+            return null;
+        }
+        return $float;
+    }
+
+    private function resolveMeetingCoordinates(Meeting $meeting): array
+    {
+        $lat = $this->normalizeCoordinate($meeting->gps_lat, -90, 90);
+        $lng = $this->normalizeCoordinate($meeting->gps_lng, -180, 180);
+
+        // Fallback ke Master Lokasi jika koordinat rapat kosong atau 0,0
+        if (($lat === null || $lng === null || (abs($lat) < 0.0001 && abs($lng) < 0.0001)) && trim((string) $meeting->location_name) !== '') {
+            $loc = \App\Models\Location::where('name', trim((string) $meeting->location_name))->first();
+            if ($loc) {
+                $lat = $this->normalizeCoordinate($loc->latitude, -90, 90);
+                $lng = $this->normalizeCoordinate($loc->longitude, -180, 180);
+            }
+        }
+
+        if ($lat === null || $lng === null || (abs($lat) < 0.0001 && abs($lng) < 0.0001)) {
+            return [null, null];
+        }
+
+        return [$lat, $lng];
+    }
+
+    private function calculateDistance($lat1, $lon1, $lat2, $lon2): float
+    {
+        $earthRadius = 6371000.0;
+        $latFrom = deg2rad((float) $lat1); $lonFrom = deg2rad((float) $lon1);
+        $latTo = deg2rad((float) $lat2); $lonTo = deg2rad((float) $lon2);
+        $h = pow(sin(($latTo - $latFrom) / 2), 2) + cos($latFrom) * cos($latTo) * pow(sin(($lonTo - $lonFrom) / 2), 2);
+        $angle = 2 * asin(sqrt(min(1.0, max(0.0, $h))));
         return $angle * $earthRadius;
     }
 
@@ -420,6 +505,16 @@ class MeetingController extends Controller
             'target_type' => 'required|in:All,Specific'
         ]);
 
+        $gpsLat = $this->normalizeCoordinate($request->input('gps_lat', $request->input('lat')), -90, 90);
+        $gpsLng = $this->normalizeCoordinate($request->input('gps_lng', $request->input('lng')), -180, 180);
+        if (($gpsLat === null || $gpsLng === null) && $request->filled('location_name')) {
+            $loc = \App\Models\Location::where('name', $request->location_name)->first();
+            if ($loc) {
+                $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
+                $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+            }
+        }
+
         $meeting = Meeting::create([
             'title' => $request->title,
             'target_type' => $request->target_type,
@@ -427,15 +522,16 @@ class MeetingController extends Controller
             'start_time' => $request->start_time,
             'location_name' => $request->location_name,
             'agenda' => $request->agenda,
-            'gps_lat' => $request->lat,
-            'gps_lng' => $request->lng,
+            'gps_lat' => $gpsLat,
+            'gps_lng' => $gpsLng,
             'open_time' => $request->open_time,
             'close_time' => $request->close_time,
-            'geofence_radius' => $request->geofence_radius ?? 100,
+            'geofence_radius' => $request->geofence_radius ?: 100,
             'created_by' => auth()->id()
         ]);
 
         // Logika Pendaftaran Peserta (Invitations)
+        $invitedIds = [];
         if ($request->target_type === 'Specific' && $request->has('user_ids')) {
             foreach ($request->user_ids as $userId) {
                 MeetingParticipant::create([
@@ -444,8 +540,13 @@ class MeetingController extends Controller
                     'status' => 'Undangan',
                     'is_mandatory' => true
                 ]);
+                $invitedIds[] = $userId;
             }
         }
+
+        try {
+            (new \App\Services\NotificationService())->notifyMeetingInvitation($meeting, $invitedIds);
+        } catch (\Throwable $e) {}
 
         return back()->with('success', 'Kegiatan SIPEGA berhasil didaftarkan dengan target: ' . ($request->target_type === 'All' ? 'Seluruh Pegawai' : 'Undangan Terbatas'));
     }
@@ -465,13 +566,55 @@ class MeetingController extends Controller
             );
         }
 
+        try {
+            (new \App\Services\NotificationService())->notifyMeetingInvitation($meeting, $request->user_ids);
+        } catch (\Throwable $e) {}
+
         return back()->with('success', 'Peserta berhasil diundang ke rapat SIPEGA.');
     }
 
     public function update(Request $request, $id)
     {
         $meeting = Meeting::findOrFail($id);
-        $meeting->update($request->all());
+
+        $data = $request->only([
+            'title',
+            'date',
+            'start_time',
+            'open_time',
+            'close_time',
+            'location_name',
+            'agenda',
+            'geofence_radius',
+            'target_type',
+            'is_active',
+        ]);
+
+        // Form edit mengirim 'lat'/'lng' sedangkan kolom database adalah 'gps_lat'/'gps_lng'
+        $rawLat = $request->input('gps_lat', $request->input('lat'));
+        $rawLng = $request->input('gps_lng', $request->input('lng'));
+        $gpsLat = $this->normalizeCoordinate($rawLat, -90, 90);
+        $gpsLng = $this->normalizeCoordinate($rawLng, -180, 180);
+
+        if (($gpsLat === null || $gpsLng === null) && $request->filled('location_name')) {
+            $loc = \App\Models\Location::where('name', $request->location_name)->first();
+            if ($loc) {
+                $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
+                $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+            }
+        }
+
+        if ($gpsLat !== null) {
+            $data['gps_lat'] = $gpsLat;
+        }
+        if ($gpsLng !== null) {
+            $data['gps_lng'] = $gpsLng;
+        }
+        if (array_key_exists('geofence_radius', $data) && empty($data['geofence_radius'])) {
+            $data['geofence_radius'] = 100;
+        }
+
+        $meeting->update($data);
         return back()->with('success', 'Data diperbarui.');
     }
 
@@ -502,9 +645,19 @@ class MeetingController extends Controller
     public function printQr($id)
     {
         $meeting = Meeting::findOrFail($id);
-        $qrData = json_encode(['id' => $meeting->id, 'token' => $meeting->current_qr_token]);
+        if (!$meeting->current_qr_token) {
+            $meeting->current_qr_token = \Str::random(32);
+            $meeting->save();
+        }
+        $qrData = json_encode([
+            'id' => $meeting->id,
+            'token' => $meeting->current_qr_token,
+            'lat' => $meeting->gps_lat,
+            'lng' => $meeting->gps_lng,
+            'radius' => $meeting->geofence_radius ?? 100
+        ]);
         $qrCode = QrCode::size(500)->color(0, 51, 102)->format('svg')->generate($qrData);
-        
+
         return view('admin.meetings.print_qr', compact('meeting', 'qrCode'));
     }
 }

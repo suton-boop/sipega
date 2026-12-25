@@ -25,7 +25,7 @@
                     </div>
                     <div class="bg-orange-50 p-6 rounded-3xl border border-orange-200">
                         <p class="text-[10px] font-black text-sipega-orange uppercase tracking-widest opacity-60">📏 Geofence Radius</p>
-                        <p class="font-bold text-gray-800">{{ $meeting->geofence_radius ?? 50 }} Meter</p>
+                        <p class="font-bold text-gray-800">{{ $meeting->geofence_radius ?? 100 }} Meter</p>
                     </div>
                 </div>
 
@@ -43,7 +43,7 @@
                     </div>
                 </div>
 
-                <p class="mt-8 text-gray-400 text-xs italic">Sistem ini memverifikasi posisi koordinat peserta secara real-time. Melakukan absensi di luar radius 50m akan ditolak otomatis.</p>
+                <p class="mt-8 text-gray-400 text-xs italic">Sistem ini memverifikasi posisi koordinat peserta secara real-time. Melakukan absensi di luar radius {{ $meeting->geofence_radius ?? 100 }}m akan ditolak otomatis.</p>
 
             </div>
         </div>

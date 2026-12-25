@@ -563,11 +563,12 @@
             status.innerText = "Menyiapkan Kamera & GPS...";
             status.className = "mb-4 text-xs font-bold text-sipega-navy animate-pulse uppercase";
 
-            // Permintaan izin GPS
+            // Permintaan izin GPS dengan akurasi tinggi agar lokasi tidak memakai cache lama
             if ("geolocation" in navigator) {
                 navigator.geolocation.getCurrentPosition(
-                    () => console.log("SIPEGA: GPS Ready"), 
-                    (err) => console.warn("SIPEGA: GPS Permission Denied")
+                    () => console.log("SIPEGA: GPS Ready"),
+                    (err) => console.warn("SIPEGA: GPS Permission Denied"),
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
                 );
             }
 
@@ -629,54 +630,103 @@
             modal.classList.add('hidden');
         }
 
+        let isProcessingScan = false;
+
+        function getPositionWithFallback() {
+            return new Promise((resolve, reject) => {
+                if (!("geolocation" in navigator)) {
+                    return reject(new Error('Browser tidak mendukung GPS/Geolocation.'));
+                }
+                navigator.geolocation.getCurrentPosition(
+                    resolve,
+                    (err) => {
+                        // Jika ditolak user (PERMISSION_DENIED = 1), langsung gagalkan
+                        if (err && err.code === 1) {
+                            return reject(err);
+                        }
+                        // Fallback untuk sinyal GPS lemah di dalam gedung/aula
+                        navigator.geolocation.getCurrentPosition(
+                            resolve,
+                            reject,
+                            { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+                        );
+                    },
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+                );
+            });
+        }
+
+        function getStableWebDeviceId() {
+            let storedDeviceId = localStorage.getItem('sipega_id');
+            if (!storedDeviceId) {
+                storedDeviceId = 'WEB-' + Math.random().toString(36).substring(2, 10);
+                localStorage.setItem('sipega_id', storedDeviceId);
+            }
+            return storedDeviceId;
+        }
+
         async function onScanSuccess(decodedText, decodedResult) {
+            if (isProcessingScan) return;
+            isProcessingScan = true;
             console.log("SIPEGA Decoded:", decodedText);
+
             try {
                 const data = JSON.parse(decodedText);
                 if (!data.id || !data.token) throw new Error("Format QR SIPEGA Tidak Valid.");
 
-                // Hentikan kamera melalui fungsi terpusat
                 await stopScanner();
-                document.getElementById('scannerStatus').innerText = "Verifikasi Lokasi & Data...";
+                const statusEl = document.getElementById('scannerStatus');
+                if (statusEl) statusEl.innerText = "Verifikasi Lokasi & Data...";
 
-                // Capture GPS & Check-in
-                navigator.geolocation.getCurrentPosition(async (position) => {
-                    const checkInData = {
-                        meeting_id: data.id,
-                        token: data.token,
-                        lat: position.coords.latitude,
-                        lng: position.coords.longitude,
-                        device_id: 'WEB-' + (localStorage.getItem('sipega_id') || Math.random().toString(36).substring(7))
-                    };
+                let position;
+                try {
+                    position = await getPositionWithFallback();
+                } catch (geoErr) {
+                    alert("❌ SIPEGA: Gagal Mendeteksi Lokasi (" + (geoErr.message || 'GPS tidak aktif') + "). Mohon aktifkan GPS HP Anda.");
+                    isProcessingScan = false;
+                    startScanner();
+                    return;
+                }
 
-                    // Simpan device ID dummy jika belum ada
-                    if (!localStorage.getItem('sipega_id')) localStorage.setItem('sipega_id', checkInData.device_id);
+                const acc = Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : 0;
+                const checkInData = {
+                    meeting_id: data.id,
+                    token: data.token,
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude,
+                    accuracy: acc,
+                    device_id: getStableWebDeviceId()
+                };
 
+                try {
                     const response = await fetch("{{ route('attendance.check-in') }}", {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: {
                             'Content-Type': 'application/json',
+                            'Accept': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         },
                         body: JSON.stringify(checkInData)
                     });
 
-                    const result = await response.json();
-                    if (result.success) {
+                    const result = await response.json().catch(() => ({}));
+                    if (response.ok && result.success) {
                         alert("✅ BERHASIL: " + result.message);
                         window.location.reload();
-                    } else {
-                        alert("❌ GAGAL: " + result.message);
-                        startScanner(); // Coba lagi
+                        return;
                     }
-                }, (err) => {
-                    alert("❌ SIPEGA: Gagal Mendeteksi Lokasi. Mohon aktifkan GPS HP Anda.");
-                    startScanner();
-                });
+                    alert("❌ GAGAL: " + (result.message || ("Permintaan ditolak (HTTP " + response.status + ").")));
+                } catch (netErr) {
+                    alert("🚫 SIPEGA: Koneksi ke server gagal saat mengirim presensi. Pastikan internet stabil lalu coba scan ulang.");
+                }
 
+                isProcessingScan = false;
+                startScanner();
             } catch (e) {
                 alert("⚠️ SIPEGA: QR Code ini bukan milik sistem resmi SIPEGA.");
                 console.error(e);
+                isProcessingScan = false;
             }
         }
 
