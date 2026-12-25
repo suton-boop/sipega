@@ -21,6 +21,38 @@
     <div class="py-12">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
+            @if(session('success'))
+                <div class="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-2xl text-xs font-bold text-emerald-800 shadow-sm">
+                    ✓ {{ session('success') }}
+                </div>
+            @endif
+            @if(session('error'))
+                <div class="bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl text-xs font-bold text-rose-800 shadow-sm">
+                    ⚠ {{ session('error') }}
+                </div>
+            @endif
+            @if($errors->any())
+                <div class="bg-rose-50 border-l-4 border-rose-500 p-4 rounded-2xl text-xs text-rose-800 shadow-sm space-y-1">
+                    @foreach($errors->all() as $err)
+                        <div class="font-bold">• {{ $err }}</div>
+                    @endforeach
+                </div>
+            @endif
+
+            @if($canApproveParticipants && $totalPendingApprovals > 0)
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                    <div>
+                        <p class="text-xs font-black text-amber-900 uppercase tracking-wider">⏳ Menunggu Persetujuan Pimpinan</p>
+                        <p class="text-xs text-amber-800 font-medium mt-0.5">
+                            Ada <b>{{ $totalPendingApprovals }}</b> usulan status peserta rapat (Izin / Tanpa Keterangan / Hadir) dari panitia yang menunggu keputusan Anda.
+                        </p>
+                    </div>
+                    <a href="#riwayat-kegiatan" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow transition">
+                        Tinjau Sekarang ↓
+                    </a>
+                </div>
+            @endif
+
             <!-- Check-in Section -->
             <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-blue-600 p-8">
                 <h3 class="text-2xl font-extrabold mb-6 text-sipega-navy">📍 Scan Presensi Rapat</h3>
@@ -129,7 +161,7 @@
             @endif
 
             <!-- History & Minutes Section -->
-            <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl p-8">
+            <div id="riwayat-kegiatan" class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl p-8">
                 <h3 class="text-2xl font-extrabold mb-6 text-sipega-navy">📜 Riwayat & Dokumentasi Kegiatan</h3>
                 
                 <div class="space-y-6">
@@ -187,6 +219,184 @@
                             <p class="text-[10px] font-black text-sipega-orange uppercase tracking-widest mb-1">Agenda & Keputusan:</p>
                             <p class="text-sm text-gray-600 font-bold leading-relaxed">{{ $meeting->agenda }}</p>
                         </div>
+
+                        <!-- Panitia & Pimpinan: Daftar Peserta Undangan yang Belum Scan / Tidak Hadir -->
+                        @if($isCommittee && isset($meetingSummaries[$meeting->id]))
+                            @php
+                                $mSummary = $meetingSummaries[$meeting->id];
+                                $mCounts = $mSummary['counts'];
+                                $absentRows = $mSummary['absent_rows'];
+                                $pendingRows = $mSummary['pending_approval_rows'];
+                                $autoOpenPanel = $canApproveParticipants && $mCounts['pending_approval'] > 0;
+                            @endphp
+                            <div class="mt-4 pt-4 border-t border-gray-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
+                                        <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700">Undangan: {{ $mCounts['invited'] }}</span>
+                                        <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">✓ Hadir: {{ $mCounts['hadir'] }}</span>
+                                        <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-800">⚠ Belum Scan: {{ $mCounts['absent_total'] }}</span>
+                                        @if($mCounts['izin'] > 0)
+                                            <span class="px-2 py-1 rounded-lg bg-blue-100 text-blue-700">Izin: {{ $mCounts['izin'] }}</span>
+                                        @endif
+                                        @if($mCounts['alpa'] > 0)
+                                            <span class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700">Alpa: {{ $mCounts['alpa'] }}</span>
+                                        @endif
+                                        @if($mCounts['pending_approval'] > 0)
+                                            <span class="px-2 py-1 rounded-lg bg-orange-500 text-white animate-pulse">⏳ Menunggu Pimpinan: {{ $mCounts['pending_approval'] }}</span>
+                                        @endif
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onclick="toggleAbsencePanel({{ $meeting->id }})"
+                                        class="px-3 py-1.5 rounded-xl bg-sipega-navy hover:bg-black text-white text-[10px] font-black uppercase tracking-wider transition cursor-pointer shadow-sm"
+                                    >
+                                        📋 Kelola Belum Hadir ({{ $mCounts['absent_total'] }})
+                                    </button>
+                                </div>
+
+                                <div id="absencePanel_{{ $meeting->id }}" class="{{ $autoOpenPanel ? '' : 'hidden' }} space-y-4">
+                                    <!-- PANEL PERSETUJUAN PIMPINAN -->
+                                    @if($canApproveParticipants && $pendingRows->isNotEmpty())
+                                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div>
+                                                    <h5 class="text-xs font-black text-amber-900 uppercase tracking-wider">⏳ Persetujuan Pimpinan ({{ $pendingRows->count() }} Usulan)</h5>
+                                                    <p class="text-[10px] text-amber-800">Tinjau usulan status dari panitia untuk peserta yang tidak scan kehadiran.</p>
+                                                </div>
+                                                <form action="{{ route('admin.meetings.participants.approve', $meeting->id) }}" method="POST" onsubmit="return confirm('Setujui seluruh {{ $pendingRows->count() }} usulan status peserta ini?');">
+                                                    @csrf
+                                                    <input type="hidden" name="action" value="approve_all">
+                                                    <button type="submit" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase shadow cursor-pointer">
+                                                        ✓ Setujui Semua
+                                                    </button>
+                                                </form>
+                                            </div>
+                                            <div class="space-y-2">
+                                                @foreach($pendingRows as $pRow)
+                                                    <div class="bg-white border border-amber-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-2">
+                                                        <div class="min-w-0">
+                                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                                <span class="text-xs font-black text-sipega-navy">{{ $pRow->user->name }}</span>
+                                                                <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase {{ $pRow->proposed_status === 'Izin' ? 'bg-blue-100 text-blue-700' : ($pRow->proposed_status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700') }}">
+                                                                    Usulan: {{ $pRow->proposed_status }}
+                                                                </span>
+                                                            </div>
+                                                            <p class="text-[10px] text-gray-600 mt-0.5">
+                                                                Keterangan: <b>{{ $pRow->remark ?: '-' }}</b>
+                                                                @if($pRow->submitter)
+                                                                    • Diajukan oleh {{ $pRow->submitter->name }}
+                                                                @endif
+                                                            </p>
+                                                        </div>
+                                                        <div class="flex items-center gap-1.5 shrink-0">
+                                                            <form action="{{ route('admin.meetings.participants.approve', $meeting->id) }}" method="POST" class="flex items-center gap-1">
+                                                                @csrf
+                                                                <input type="hidden" name="participant_id" value="{{ $pRow->participant->id }}">
+                                                                <input type="hidden" name="decision" value="approved">
+                                                                <button type="submit" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black cursor-pointer">✓ Setujui</button>
+                                                            </form>
+                                                            <form action="{{ route('admin.meetings.participants.approve', $meeting->id) }}" method="POST" class="flex items-center gap-1">
+                                                                @csrf
+                                                                <input type="hidden" name="participant_id" value="{{ $pRow->participant->id }}">
+                                                                <input type="hidden" name="decision" value="rejected">
+                                                                <input type="text" name="approval_note" placeholder="Alasan tolak..." class="w-28 border border-gray-200 rounded-lg px-2 py-1 text-[10px]">
+                                                                <button type="submit" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black cursor-pointer">✕ Tolak</button>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <!-- FORM PANITIA: BERI STATUS UNTUK PESERTA YANG TIDAK SCAN -->
+                                    @if($absentRows->isEmpty())
+                                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center text-xs font-bold text-emerald-800">
+                                            ✓ Seluruh peserta undangan sudah melakukan scan kehadiran.
+                                        </div>
+                                    @else
+                                        <form action="{{ route('admin.meetings.participants.submit', $meeting->id) }}" method="POST" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                                            @csrf
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div>
+                                                    <h5 class="text-xs font-black text-sipega-navy uppercase tracking-wider">Peserta Undangan Belum Scan / Tidak Hadir ({{ $absentRows->count() }} Orang)</h5>
+                                                    <p class="text-[10px] text-gray-500">Pilih status (<b>Izin</b> / <b>Tanpa Keterangan</b> / <b>Hadir</b> manual/daring) dan alasan untuk diajukan ke Pimpinan. Baris yang dibiarkan kosong tidak ikut diajukan.</p>
+                                                </div>
+                                                <button type="submit" class="px-4 py-2 bg-sipega-orange hover:bg-orange-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow cursor-pointer">
+                                                    📨 Ajukan Status ke Pimpinan
+                                                </button>
+                                            </div>
+
+                                            <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-100 rounded-xl">
+                                                <table class="w-full text-left text-[11px]">
+                                                    <thead class="bg-slate-50 text-[9px] font-black uppercase text-slate-500 sticky top-0">
+                                                        <tr>
+                                                            <th class="p-2.5">Nama Peserta</th>
+                                                            <th class="p-2.5">Status Saat Ini</th>
+                                                            <th class="p-2.5 w-40">Status Usulan Panitia</th>
+                                                            <th class="p-2.5">Alasan / Keterangan</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-100">
+                                                        @foreach($absentRows as $row)
+                                                            <tr class="hover:bg-slate-50/70">
+                                                                <td class="p-2.5">
+                                                                    <div class="font-bold text-sipega-navy">{{ $row->user->name }}</div>
+                                                                    <div class="text-[9px] text-gray-400">{{ $row->user->position ?: ($row->user->role ?? '-') }}</div>
+                                                                </td>
+                                                                <td class="p-2.5 whitespace-nowrap">
+                                                                    @if($row->approval_status === 'pending')
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-amber-100 text-amber-800" title="Diajukan ke pimpinan">
+                                                                            ⏳ Menunggu: {{ $row->proposed_status }}
+                                                                        </span>
+                                                                    @elseif($row->approval_status === 'rejected')
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-rose-100 text-rose-700" title="{{ $row->approval_note }}">
+                                                                            ✕ Ditolak Pimpinan
+                                                                        </span>
+                                                                        @if($row->approval_note)
+                                                                            <div class="text-[9px] text-rose-600 mt-0.5">{{ $row->approval_note }}</div>
+                                                                        @endif
+                                                                    @elseif($row->status === 'Izin')
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-blue-100 text-blue-700">✓ Izin</span>
+                                                                    @elseif($row->status === 'Tanpa Keterangan')
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-rose-100 text-rose-700">✗ Tanpa Keterangan</span>
+                                                                    @elseif($row->status === 'Hadir')
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-emerald-100 text-emerald-700">✓ Hadir (Manual)</span>
+                                                                    @else
+                                                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-slate-100 text-slate-600">Belum Scan</span>
+                                                                    @endif
+                                                                    @if($row->approval_status === 'approved' && $row->approver)
+                                                                        <div class="text-[8px] text-gray-400 mt-0.5">Oleh {{ $row->approver->name }}</div>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="p-2.5">
+                                                                    <select name="participants[{{ $row->user_id }}][proposed_status]" class="w-full rounded-lg border-slate-200 text-[10px] font-bold py-1.5 px-2 focus:border-sipega-orange focus:ring-sipega-orange">
+                                                                        <option value="">-- Biarkan --</option>
+                                                                        <option value="Izin" {{ ($row->approval_status === 'pending' && $row->proposed_status === 'Izin') ? 'selected' : '' }}>Izin</option>
+                                                                        <option value="Tanpa Keterangan" {{ ($row->approval_status === 'pending' && $row->proposed_status === 'Tanpa Keterangan') ? 'selected' : '' }}>Tanpa Keterangan (Alpa)</option>
+                                                                        <option value="Hadir" {{ ($row->approval_status === 'pending' && $row->proposed_status === 'Hadir') ? 'selected' : '' }}>Hadir (Manual/Daring)</option>
+                                                                    </select>
+                                                                </td>
+                                                                <td class="p-2.5">
+                                                                    <input
+                                                                        type="text"
+                                                                        name="participants[{{ $row->user_id }}][remark]"
+                                                                        value="{{ $row->remark }}"
+                                                                        maxlength="255"
+                                                                        placeholder="Mis: Dinas luar, sakit, hadir Zoom, tanpa kabar..."
+                                                                        class="w-full rounded-lg border-slate-200 text-[10px] py-1.5 px-2 focus:border-sipega-orange focus:ring-sipega-orange"
+                                                                    >
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
 
                         <!-- Operator: Write Minutes -->
                         @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
@@ -518,6 +728,13 @@
 
         function closeEditModal() {
             document.getElementById('editMeetingModal').classList.add('hidden');
+        }
+
+        function toggleAbsencePanel(meetingId) {
+            const panel = document.getElementById('absencePanel_' + meetingId);
+            if (panel) {
+                panel.classList.toggle('hidden');
+            }
         }
 
         function toggleUserSelection(type) {

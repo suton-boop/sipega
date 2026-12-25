@@ -253,6 +253,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/meetings/{id}/qr', [MeetingController::class, 'showQr'])->name('meetings.qr');
         Route::get('/meetings/{id}/print-qr', [MeetingController::class, 'printQr'])->name('meetings.print-qr');
         Route::post('/meetings/{id}/minutes', [MeetingController::class, 'updateMinutes'])->name('meetings.minutes');
+        Route::post('/meetings/{id}/participants/submit-status', [MeetingController::class, 'submitParticipantStatuses'])->name('meetings.participants.submit');
+        Route::post('/meetings/{id}/participants/approve', [MeetingController::class, 'approveParticipantStatuses'])->name('meetings.participants.approve');
         
         // Finalized Download Routes (Sesuai View index.blade.php)
         Route::get('/meetings/{id}/download-attendance', [MeetingController::class, 'downloadAttendance'])->name('meetings.download-attendance');

@@ -109,34 +109,85 @@
         </div>
     </div>
 
+    @if(!empty($summary['counts']))
+        <div style="margin-top: 8px; margin-bottom: 4px; font-size: 8.5pt; color: #333;">
+            <strong>Rekap:</strong>
+            Undangan: <strong>{{ $summary['counts']['invited'] }}</strong> |
+            Hadir: <strong style="color: #15803d;">{{ $summary['counts']['hadir'] }}</strong> |
+            Izin: <strong style="color: #1d4ed8;">{{ $summary['counts']['izin'] }}</strong> |
+            Tanpa Keterangan: <strong style="color: #b91c1c;">{{ $summary['counts']['alpa'] }}</strong> |
+            Belum Ditetapkan: <strong>{{ $summary['counts']['unmarked'] }}</strong>
+        </div>
+    @endif
+
     <table>
         <thead>
             <tr>
-                <th style="width: 40px; text-align: center;">No</th>
+                <th style="width: 34px; text-align: center;">No</th>
                 <th>Nama Pegawai</th>
                 <th>NIP</th>
                 <th>Jabatan / Role</th>
-                <th style="text-align: center; width: 110px;">Waktu Presensi</th>
-                <th style="text-align: center; width: 80px;">Status</th>
+                <th style="text-align: center; width: 95px;">Waktu Presensi</th>
+                <th style="text-align: center; width: 95px;">Status</th>
+                <th style="width: 120px;">Keterangan</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($meeting->logs as $log)
-            <tr>
-                <td style="text-align: center;">{{ $loop->iteration }}</td>
-                <td style="font-weight: bold;">{{ $log->user->name }}</td>
-                <td>{{ $log->user->nip ?? '-' }}</td>
-                <td>{{ $log->user->position ?: ($log->user->role ?? '-') }}</td>
-                <td style="text-align: center;">{{ \Carbon\Carbon::parse($log->check_in_time)->format('H:i:s') }} WITA</td>
-                <td style="text-align: center; font-weight: bold; color: #15803d;">Hadir</td>
-            </tr>
-            @empty
-            <tr>
-                <td colspan="6" style="text-align: center; color: #888; font-style: italic; padding: 20px;">
-                    Belum ada data presensi yang terekam untuk kegiatan ini.
-                </td>
-            </tr>
-            @endforelse
+            @if(!empty($summary['all_rows']) && $summary['all_rows']->count() > 0)
+                @foreach($summary['all_rows'] as $row)
+                    @php
+                        $statusColor = match($row->status) {
+                            'Hadir' => '#15803d',
+                            'Izin' => '#1d4ed8',
+                            'Tanpa Keterangan' => '#b91c1c',
+                            default => '#6b7280',
+                        };
+                    @endphp
+                    <tr>
+                        <td style="text-align: center;">{{ $loop->iteration }}</td>
+                        <td style="font-weight: bold;">{{ $row->user->name }}</td>
+                        <td>{{ $row->user->nip ?? '-' }}</td>
+                        <td>{{ $row->user->position ?: ($row->user->role ?? '-') }}</td>
+                        <td style="text-align: center;">
+                            @if($row->has_scanned && $row->log)
+                                {{ \Carbon\Carbon::parse($row->log->check_in_time)->format('H:i:s') }} WITA
+                            @else
+                                -
+                            @endif
+                        </td>
+                        <td style="text-align: center; font-weight: bold; color: {{ $statusColor }};">
+                            {{ $row->status === 'Undangan' ? 'Belum Hadir' : $row->status }}
+                            @if($row->approval_status === 'pending' && $row->proposed_status)
+                                <div style="font-size: 7pt; color: #b45309; font-weight: normal;">(Usulan: {{ $row->proposed_status }})</div>
+                            @endif
+                        </td>
+                        <td style="font-size: 8.5pt;">
+                            {{ $row->remark ?: '-' }}
+                            @if($row->approval_status === 'approved' && $row->approver)
+                                <div style="font-size: 7pt; color: #555;">Disetujui: {{ $row->approver->name }}</div>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            @else
+                @forelse($meeting->logs as $log)
+                <tr>
+                    <td style="text-align: center;">{{ $loop->iteration }}</td>
+                    <td style="font-weight: bold;">{{ $log->user->name }}</td>
+                    <td>{{ $log->user->nip ?? '-' }}</td>
+                    <td>{{ $log->user->position ?: ($log->user->role ?? '-') }}</td>
+                    <td style="text-align: center;">{{ \Carbon\Carbon::parse($log->check_in_time)->format('H:i:s') }} WITA</td>
+                    <td style="text-align: center; font-weight: bold; color: #15803d;">Hadir</td>
+                    <td>-</td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="7" style="text-align: center; color: #888; font-style: italic; padding: 20px;">
+                        Belum ada data presensi yang terekam untuk kegiatan ini.
+                    </td>
+                </tr>
+                @endforelse
+            @endif
         </tbody>
     </table>
 
