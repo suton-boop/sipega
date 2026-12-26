@@ -182,8 +182,55 @@ class EmployeeSignatureTest extends TestCase
             'attachments' => collect(),
         ])->render();
 
-        $this->assertStringContainsString('data:image/svg+xml;base64,', $html);
-        $this->assertStringContainsString('SCAN HERE', $html);
+        $this->assertStringContainsString('alt="Barcode PDF417 Verifikasi Bukti e-Kinerja"', $html);
+        $this->assertStringNotContainsString('SCAN HERE', $html);
         $this->assertStringNotContainsString('VERIFIKASI SISTEM ELEKTRONIK SIPEGA', $html);
+    }
+
+    public function test_employee_can_upload_signature_from_agenda_and_embed_in_activity_evidence_pdf(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create([
+            'role' => 'Pegawai',
+            'nip' => '199001012020121011',
+            'email_verified_at' => now(),
+        ]);
+
+        $png = UploadedFile::fake()->image('ttd-agenda.png', 200, 80);
+
+        $this->actingAs($user)->post(route('agenda.signature.update'), [
+            'signature_image' => $png,
+        ])->assertRedirect();
+
+        $user->refresh();
+        $this->assertNotNull($user->signature_path);
+        Storage::disk('public')->assertExists($user->signature_path);
+
+        $agenda = DailyAgenda::create([
+            'user_id' => $user->id,
+            'date' => '2026-12-16',
+            'activity_plan' => 'Rencana Uji TTD',
+            'status' => 'Submitted',
+        ]);
+
+        $item = DailyAgendaItem::create([
+            'daily_agenda_id' => $agenda->id,
+            'plan_description' => 'Bukti Dukung dengan TTD',
+            'status' => 'completed',
+        ]);
+
+        $html = view('pdf.activity_evidence', [
+            'item' => $item,
+            'user' => $user,
+            'date' => '2026-12-16',
+            'photoBase64s' => [],
+            'photoBase64' => null,
+            'attachments' => collect(),
+            'signatureBase64' => $user->getSignatureDataUri(),
+        ])->render();
+
+        $this->assertStringContainsString('alt="Tanda Tangan ' . $user->name . '"', $html);
+        $this->assertStringContainsString('alt="Barcode PDF417 Verifikasi Bukti e-Kinerja"', $html);
     }
 }

@@ -153,7 +153,16 @@
         .sig-role {
             font-weight: bold;
             font-size: 9.5pt;
-            margin-bottom: 22px;
+            margin-bottom: 6px;
+        }
+        .sig-image-wrap {
+            height: 48px;
+            margin: 2px auto 2px auto;
+            text-align: center;
+        }
+        .sig-image {
+            max-height: 48px;
+            max-width: 150px;
         }
         .sig-name {
             font-weight: 900;
@@ -362,9 +371,17 @@
                 @endif
             </td>
             <td>
+                @php
+                    $empSigDataUri = $signatureBase64 ?? (is_object($user) && method_exists($user, 'getSignatureDataUri') ? $user->getSignatureDataUri() : null);
+                @endphp
                 <div class="sig-box">
                     <div class="sig-date">Samarinda, {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}</div>
                     <div class="sig-role">Pegawai yang Bersangkutan,</div>
+                    <div class="sig-image-wrap">
+                        @if(!empty($empSigDataUri))
+                            <img src="{{ $empSigDataUri }}" class="sig-image" alt="Tanda Tangan {{ $user->name }}">
+                        @endif
+                    </div>
                     <h4 class="sig-name">{{ $user->name }}</h4>
                     <p class="sig-nip">NIP. {{ $user->nip ?: '-' }}</p>
                 </div>

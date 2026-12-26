@@ -32,6 +32,11 @@
                 <button type="button" onclick="openModal('driveModal')" class="bg-white hover:bg-slate-50 {{ $user->drive_folder_link ? 'text-green-700 border-green-200' : 'text-orange-600 border-orange-200' }} border text-xs font-black px-4 py-2 rounded-2xl shadow-sm transition flex items-center gap-1.5">
                     <span>{{ $user->drive_folder_link ? '📁' : '⚠️' }}</span> Google Drive
                 </button>
+
+                <!-- Tombol Upload Tanda Tangan Pegawai -->
+                <button type="button" onclick="openModal('signatureModal')" class="bg-white hover:bg-slate-50 {{ $user->signature_url ? 'text-emerald-700 border-emerald-200' : 'text-sipega-navy border-gray-200' }} border text-xs font-black px-4 py-2 rounded-2xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <span>✍️</span> {{ $user->signature_url ? 'TTD Terpasang' : 'Upload TTD' }}
+                </button>
             </div>
         </div>
     </x-slot>
@@ -1093,6 +1098,62 @@
                 <button type="submit" class="w-full bg-sipega-navy hover:bg-slate-800 text-white font-black text-xs uppercase py-3 rounded-2xl shadow transition">
                     Simpan Tautan Google Drive Manual
                 </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL UPLOAD TANDA TANGAN PEGAWAI -->
+    <div id="signatureModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-gray-100 space-y-5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-black text-sipega-navy uppercase tracking-tight">✍️ Tanda Tangan Digital Pegawai</h3>
+                    <p class="text-[11px] text-gray-500 font-medium mt-0.5">
+                        Sinkron otomatis dengan <b>Bukti e-Kinerja PDF</b>, Profil, Laporan Perjadin, Cuti, dan SKP.
+                    </p>
+                </div>
+                <button type="button" onclick="closeModal('signatureModal')" class="text-gray-400 hover:text-gray-700 font-black text-lg cursor-pointer">✕</button>
+            </div>
+
+            <form action="{{ route('agenda.signature.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                @csrf
+
+                <div class="p-4 rounded-2xl border-2 border-dashed border-gray-200 bg-slate-50 flex flex-col items-center justify-center min-h-[110px] gap-2">
+                    @if($user->signature_url)
+                        <img id="agendaSigPreview" src="{{ $user->signature_url }}" alt="TTD {{ $user->name }}" style="max-height: 76px; max-width: 220px; object-fit: contain;">
+                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">✓ Tanda tangan tersimpan</span>
+                    @else
+                        <div id="agendaSigEmpty" class="text-center text-xs text-gray-400 font-semibold">
+                            Belum ada tanda tangan tersimpan.
+                        </div>
+                        <img id="agendaSigPreview" src="" alt="Preview TTD" style="display: none; max-height: 76px; max-width: 220px; object-fit: contain;">
+                    @endif
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1.5">Pilih Gambar Tanda Tangan (Disarankan PNG Transparan, Maks. 2 MB)</label>
+                    <input type="file"
+                           name="signature_image"
+                           accept="image/png,image/jpeg,image/webp"
+                           onchange="if(this.files && this.files[0]){ const r=new FileReader(); r.onload=function(e){ const img=document.getElementById('agendaSigPreview'); const empty=document.getElementById('agendaSigEmpty'); if(img){ img.src=e.target.result; img.style.display='block'; } if(empty){ empty.style.display='none'; } }; r.readAsDataURL(this.files[0]); }"
+                           class="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:bg-sipega-navy file:text-white hover:file:bg-black cursor-pointer">
+                </div>
+
+                @if($user->signature_url)
+                    <label class="flex items-center gap-2 text-xs font-bold text-rose-600 cursor-pointer">
+                        <input type="checkbox" name="remove_signature" value="1" class="rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+                        <span>Hapus tanda tangan tersimpan</span>
+                    </label>
+                @endif
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('signatureModal')" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-black rounded-xl cursor-pointer">
+                        Tutup
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow cursor-pointer">
+                        Simpan TTD
+                    </button>
+                </div>
             </form>
         </div>
     </div>

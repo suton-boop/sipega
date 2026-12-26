@@ -282,6 +282,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/agenda/rhk', [AgendaController::class, 'storeRhk'])->name('agenda.rhk.store');
     Route::delete('/agenda/rhk/{id}', [AgendaController::class, 'deleteRhk'])->name('agenda.rhk.destroy');
     Route::post('/agenda/drive-folder', [AgendaController::class, 'updateDriveFolder'])->name('agenda.drive_folder.update');
+    Route::post('/agenda/signature', [AgendaController::class, 'updateSignature'])->name('agenda.signature.update');
     Route::post('/agenda/generate-my-folder', [AgendaController::class, 'generateMyFolder'])->name('agenda.generate_my_folder');
     Route::get('/drive/my-folder', [AgendaController::class, 'openMyDriveFolder'])->name('drive.my_folder');
     

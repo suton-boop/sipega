@@ -458,6 +458,7 @@ class AgendaController extends Controller
                 'photoBase64s' => $photoBase64s,
                 'photoBase64' => $photoBase64s[0] ?? null,
                 'attachments' => $attachments,
+                'signatureBase64' => $user->getSignatureDataUri(),
             ]);
 
             $cleanNip = preg_replace('/[^0-9]/', '', $user->nip ?: (string)$user->id);
@@ -1213,5 +1214,41 @@ class AgendaController extends Controller
         // 3. Jika gagal atau belum disetel, arahkan ke halaman Agenda dengan modal Drive terbuka
         return redirect()->route('agenda.index', ['open_drive' => 1])
             ->with('info', 'Folder Google Drive belum terhubung. Silakan pasang link folder Google Drive Anda.');
+    }
+
+    /**
+     * Upload / Perbarui / Hapus Tanda Tangan Digital Pegawai langsung dari halaman Agenda
+     * (Sinkron dengan users.signature_path di Profil, Bukti e-Kinerja, Perjadin, Cuti, dan SKP).
+     */
+    public function updateSignature(Request $request)
+    {
+        $request->validate([
+            'signature_image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'remove_signature' => 'nullable|boolean',
+        ]);
+
+        $user = auth()->user();
+
+        if ($request->boolean('remove_signature')) {
+            if (!empty($user->signature_path) && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->signature_path)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->signature_path);
+            }
+            $user->update(['signature_path' => null]);
+
+            return back()->with('success', 'Tanda tangan digital berhasil dihapus. Klik "Upload ke Drive" / buat ulang PDF jika ingin memperbarui berkas lama.');
+        }
+
+        if (!$request->hasFile('signature_image')) {
+            return back()->with('error', 'Pilih file gambar tanda tangan terlebih dahulu (PNG/JPG/WEBP, maks. 2 MB).');
+        }
+
+        if (!empty($user->signature_path) && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->signature_path)) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($user->signature_path);
+        }
+
+        $path = $request->file('signature_image')->store('signatures', 'public');
+        $user->update(['signature_path' => $path]);
+
+        return back()->with('success', 'Tanda tangan digital pegawai berhasil disimpan! PDF bukti dukung yang dibuat/diperbarui akan otomatis menyematkan tanda tangan Anda.');
     }
 }
