@@ -141,6 +141,10 @@ class LetterPdfAssets
             return '';
         }
 
+        if (!class_exists(\Com\Tecnick\Barcode\Barcode::class)) {
+            return self::makeQrDataUri($content);
+        }
+
         $barcode = new \Com\Tecnick\Barcode\Barcode();
         $type = $ecl >= 0 ? "PDF417,{$aspectRatio},{$ecl}" : "PDF417,{$aspectRatio}";
         $obj = $barcode->getBarcodeObj($type, $content, -3, -4, '#000000', [0, 0, 0, 0]);
