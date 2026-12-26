@@ -26,7 +26,7 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-widest shadow-sm">
-                                    KHUSUS LEVEL PIMPINAN
+                                    LEVEL PIMPINAN &amp; KASUBAG
                                 </span>
                                 <span class="text-xs text-blue-200">Sistem Informasi Kepegawaian (SIPEGA)</span>
                             </div>
@@ -113,19 +113,18 @@
                         @csrf
 
                         <!-- 1. CHECKBOX TOGGLE AUTO MENILAI (PERSYARATAN UTAMA) -->
-                        <div class="p-4 rounded-2xl border-2 transition-all flex items-start gap-4 cursor-pointer"
-                             :class="enabled ? 'bg-emerald-50/70 border-emerald-500 shadow-sm' : 'bg-slate-50 border-slate-200'"
-                             @click="enabled = !enabled">
-                            <input type="checkbox" name="enabled" value="1" x-model="enabled" class="w-5 h-5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                        <label class="p-4 rounded-2xl border-2 transition-all flex items-start gap-4 cursor-pointer"
+                               :class="enabled ? 'bg-emerald-50/70 border-emerald-500 shadow-sm' : 'bg-slate-50 border-slate-200'">
+                            <input type="checkbox" name="enabled" value="1" x-model="enabled" class="w-5 h-5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer">
                             <div>
-                                <label class="font-black text-sm text-slate-900 block cursor-pointer">
+                                <span class="font-black text-sm text-slate-900 block">
                                     Aktifkan Penilaian Otomatis Harian Aplikasi (Auto Menilai)
-                                </label>
+                                </span>
                                 <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                                    Jika dicentang, sistem SIPEGA akan otomatis mengeksekusi penilaian pada jam yang ditentukan (misal: jam 24:00) untuk seluruh pegawai yang belum sempat dinilai secara manual oleh Kasubag.
+                                    Jika dicentang, sistem SIPEGA akan otomatis mengeksekusi penilaian pada jam yang ditentukan (misal: jam 00:00 / 24:00) untuk seluruh pegawai yang belum sempat dinilai secara manual oleh Kasubag.
                                 </p>
                             </div>
-                        </div>
+                        </label>
 
                         <!-- 2. JAM EKSEKUSI OTOMATIS (DEFAULT 24:00) -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

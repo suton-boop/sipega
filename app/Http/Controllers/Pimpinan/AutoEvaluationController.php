@@ -20,13 +20,13 @@ class AutoEvaluationController extends Controller
     }
 
     /**
-     * Pastikan Pengguna adalah Level Pimpinan (atau Super-Admin)
+     * Pastikan Pengguna adalah Level Pimpinan, Kasubag, atau Admin
      */
     protected function authorizePimpinan(): void
     {
         $user = auth()->user();
-        if (!$user || !in_array($user->role, ['Pimpinan', 'Admin'])) {
-            abort(403, 'Akses Ditolak: Menu Otomatisasi Penilaian ini hanya dikhususkan bagi level Pimpinan.');
+        if (!$user || !in_array($user->role, ['Pimpinan', 'Admin', 'Kasubag'])) {
+            abort(403, 'Akses Ditolak: Menu Otomatisasi Penilaian ini hanya dikhususkan bagi level Pimpinan, Kasubag, dan Admin.');
         }
     }
 

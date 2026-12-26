@@ -621,7 +621,7 @@
                                 <span>Peralatan Pimpinan &amp; Kepegawaian</span>
                                 <span class="text-[7px] bg-rose-600 text-white px-1.5 py-0.5 rounded font-black">MONITORING</span>
                             </div>
-                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin', 'Kasubag']))
                             <x-dropdown-link :href="route('pimpinan.auto_evaluation.index')" class="text-[11px] font-bold py-2.5 text-amber-950 bg-amber-50/90 hover:bg-amber-100 flex items-center justify-between">
                                 <span>Otomatisasi Penilaian (Jam 24:00)</span>
                                 <span class="text-[8px] bg-red-600 text-white px-2 py-0.5 rounded-full font-black">AUTO</span>
@@ -1111,7 +1111,7 @@
                 </span>
                 <span class="text-[7px] bg-sipega-orange text-white px-2 py-0.5 rounded font-black">MANAGEMENT</span>
             </div>
-            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin']))
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_admin_auto_eval', 'menu_admin') && in_array(auth()->user()->role, ['Pimpinan', 'Admin', 'Kasubag']))
             <x-responsive-nav-link :href="route('pimpinan.auto_evaluation.index')" :active="request()->routeIs('pimpinan.auto_evaluation.*')" class="text-xs font-black py-2.5 ps-8 text-amber-900 bg-amber-50 flex items-center justify-between">
                 <span>{{ __('Otomatisasi Penilaian Pegawai (Jam 24:00)') }}</span>
                 <span class="text-[7px] bg-red-600 text-white px-1.5 py-0.5 rounded font-black">AUTO</span>
