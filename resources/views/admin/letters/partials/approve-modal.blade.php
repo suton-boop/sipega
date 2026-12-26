@@ -1,3 +1,7 @@
+@php
+    $isSpecialModal = $isSpecial ?? false;
+    $modalLabel = $letterLabel ?? ($isSpecialModal ? 'Surat Khusus' : 'Surat Tugas');
+@endphp
 <div x-data="{
         open: false,
         actionUrl: '',
@@ -25,7 +29,7 @@
         <div class="relative bg-white rounded-[2rem] max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-100">
             <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-4 flex items-center justify-between text-white">
                 <div>
-                    <h4 class="text-sm font-black uppercase tracking-wider">Persetujuan &amp; Penerbitan Surat Tugas</h4>
+                    <h4 class="text-sm font-black uppercase tracking-wider">Persetujuan &amp; Penerbitan {{ $modalLabel }}</h4>
                     <p class="text-[11px] text-emerald-100 font-medium">Konfirmasi Nomor Surat oleh Kasubag / Pimpinan</p>
                 </div>
                 <button type="button" @click="open = false" class="text-white/80 hover:text-white font-black text-lg cursor-pointer">✕</button>
@@ -70,7 +74,7 @@
                 </div>
 
                 <div class="p-3.5 bg-blue-50 rounded-2xl border border-blue-200 text-[11px] text-blue-900 leading-relaxed">
-                    <b>Otomatis setelah Approve:</b> PDF Surat Tugas langsung menampilkan <b>Nomor Surat resmi</b>, <b>Tanda Tangan Kepala</b>, <b>Stempel Lembaga</b>, dan <b>QR Code Verifikasi</b> sejajar di sisi kiri blok TTD.
+                    <b>Otomatis setelah Approve:</b> PDF {{ $modalLabel }} langsung menampilkan <b>Nomor Surat resmi</b>, <b>Tanda Tangan Kepala</b>, <b>Stempel Lembaga</b>, dan <b>Barcode PDF417 Verifikasi</b>.@if($isSpecialModal) Status kehadiran pegawai yang ditugaskan juga otomatis menjadi <b>DL</b>.@endif
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">

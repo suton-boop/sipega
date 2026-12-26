@@ -101,7 +101,7 @@ class HomeController extends Controller
 
         // 3. Notifikasi Surat Tugas & SK
         try {
-            $myLetters = $user->letters()->latest('letters.created_at')->take(5)->get();
+            $myLetters = $user->letters()->regular()->latest('letters.created_at')->take(5)->get();
             foreach ($myLetters as $letter) {
                 $items->push([
                     'category' => 'surat',

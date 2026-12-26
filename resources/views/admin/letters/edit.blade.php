@@ -1,12 +1,20 @@
+@php
+    $isSpecial = $isSpecial ?? false;
+    $routePrefix = $routePrefix ?? ($isSpecial ? 'special-letters' : 'letters');
+    $letterLabel = $letterLabel ?? ($isSpecial ? 'Surat Khusus' : 'Surat Tugas');
+@endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div>
-                <a href="{{ route('letters.index') }}" class="text-xs font-bold text-gray-400 hover:text-sipega-navy flex items-center gap-1 mb-1">
-                    ← Kembali ke Daftar Surat Tugas
+                <a href="{{ route($routePrefix . '.index') }}" class="text-xs font-bold text-gray-400 hover:text-sipega-navy flex items-center gap-1 mb-1">
+                    ← Kembali ke Daftar {{ $letterLabel }}
                 </a>
-                <h2 class="font-black text-2xl text-sipega-navy leading-tight uppercase tracking-wider">
-                    ✏️ Edit Surat Tugas: {{ $letter->number ?? 'DRAFT' }}
+                <h2 class="font-black text-2xl text-sipega-navy leading-tight uppercase tracking-wider flex items-center gap-2">
+                    <span>✏️ Edit {{ $letterLabel }}: {{ $letter->number ?? 'DRAFT' }}</span>
+                    @if($isSpecial)
+                        <span class="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-black rounded-full uppercase tracking-widest">Status DL</span>
+                    @endif
                 </h2>
             </div>
             @if($letter->status === 'Approved')
@@ -33,7 +41,7 @@
             </div>
             @endif
 
-            <form action="{{ route('letters.update', $letter->id) }}" method="POST" id="stEditForm">
+            <form action="{{ route($routePrefix . '.update', $letter->id) }}" method="POST" id="stEditForm">
                 @csrf
                 @method('PUT')
 
@@ -440,7 +448,7 @@
                     <div class="pt-6 border-t border-gray-100 flex flex-col sm:flex-row justify-end items-center gap-4">
                         <input type="hidden" name="action_type" id="editActionType" value="save">
 
-                        <a href="{{ route('letters.index') }}" class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs uppercase tracking-widest rounded-2xl transition">
+                        <a href="{{ route($routePrefix . '.index') }}" class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs uppercase tracking-widest rounded-2xl transition">
                             Batal
                         </a>
 
@@ -898,7 +906,7 @@
                         if (this.executionDateMode === 'custom') {
                             this.customDates.forEach(d => params.append('execution_dates_list[]', d));
                         }
-                        const res = await fetch(`{{ route('letters.check_conflicts') }}?${params.toString()}`);
+                        const res = await fetch(`{{ route($routePrefix . '.check_conflicts') }}?${params.toString()}`);
                         const data = await res.json();
                         if (data.success) {
                             this.busyUsers = data.conflicts || {};

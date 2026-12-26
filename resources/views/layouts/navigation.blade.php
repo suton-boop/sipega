@@ -573,6 +573,37 @@
                     @endif
 
                     <!-- ADMIN (MUNCUL UNTUK ADMIN, PIMPINAN, KASUBAG, KEPEGAWAIAN, KETUA GM) -->
+                    @if(auth()->user() && auth()->user()->role === 'Kasubag')
+                    <!-- MENU KHUSUS KASUBAG: SURAT KHUSUS -->
+                    <x-dropdown align="right" width="64">
+                        <x-slot name="trigger">
+                            <button title="Surat Khusus (Khusus Level Kasubag)"
+                                    data-nav-active="{{ request()->routeIs('special-letters.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('special-letters.*') ? 'text-white' : 'text-slate-200/85 hover:text-white' }}">
+                                <span class="flex items-center gap-1.5">
+                                    <span style="width:6px;height:6px;border-radius:9999px;background:#10b981;display:inline-block;"></span>
+                                    <span>Surat Khusus</span>
+                                </span>
+                                <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="px-4 py-2 text-[8px] font-black text-emerald-800 uppercase tracking-widest border-b border-gray-50 mb-1 flex items-center justify-between bg-emerald-50/70">
+                                <span>Surat Khusus Kasubag</span>
+                                <span class="text-[7px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">DL</span>
+                            </div>
+                            <x-dropdown-link :href="route('special-letters.index')" class="text-[11px] font-bold py-2.5 text-sipega-navy hover:bg-emerald-50 flex items-center justify-between">
+                                <span>Daftar Surat Khusus</span>
+                                <span class="text-[8px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-black">KHUSUS</span>
+                            </x-dropdown-link>
+                            <x-dropdown-link :href="route('special-letters.create')" class="text-[11px] font-bold py-2.5 text-emerald-800 hover:bg-emerald-50 flex items-center justify-between">
+                                <span>+ Buat Surat Khusus Baru</span>
+                                <span class="text-[8px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">BARU</span>
+                            </x-dropdown-link>
+                        </x-slot>
+                    </x-dropdown>
+                    @endif
+
                     @if(\App\Models\Setting::isMenuEnabled('menu_admin') && auth()->user() && (auth()->user()->isPimpinanOrAdmin() || auth()->user()->isOperatorKepegawaian() || auth()->user()->hasRole('Ketua GM')))
                     <x-dropdown align="right" width="64">
                         <x-slot name="trigger">
@@ -1056,6 +1087,20 @@
                 {{ __('Laporan dan Rekapitulasi') }}
             </x-responsive-nav-link>
             @endif
+            @endif
+
+            <!-- MENU KHUSUS KASUBAG: SURAT KHUSUS -->
+            @if(auth()->user() && auth()->user()->role === 'Kasubag')
+            <div class="px-6 py-3.5 text-[9px] font-black text-emerald-800 bg-emerald-50 uppercase tracking-[0.2em] flex items-center justify-between mt-3 border-y border-emerald-200/60">
+                <span>SURAT KHUSUS (KASUBAG)</span>
+                <span class="text-[7px] bg-emerald-600 text-white px-2 py-0.5 rounded font-black">STATUS DL</span>
+            </div>
+            <x-responsive-nav-link :href="route('special-letters.index')" :active="request()->routeIs('special-letters.index', 'special-letters.show', 'special-letters.edit')" class="text-xs font-bold py-2.5 ps-8 text-emerald-900">
+                {{ __('Daftar Surat Khusus') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('special-letters.create')" :active="request()->routeIs('special-letters.create')" class="text-xs font-semibold py-2.5 ps-8 text-emerald-700">
+                {{ __('+ Buat Surat Khusus Baru') }}
+            </x-responsive-nav-link>
             @endif
 
             <!-- ADMIN -->

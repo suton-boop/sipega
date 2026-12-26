@@ -48,6 +48,7 @@ class LetterApprovalSignatureTest extends TestCase
         Schema::create('letters', function (Blueprint $table) {
             $table->id();
             $table->string('type')->default('ST');
+            $table->boolean('is_special')->default(false)->index();
             $table->string('st_model')->default('model_1');
             $table->string('category')->default('DLN');
             $table->string('number')->nullable();

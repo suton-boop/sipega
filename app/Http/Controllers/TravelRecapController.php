@@ -24,6 +24,7 @@ class TravelRecapController extends Controller
         $fullRecap = $pegawai->map(function ($user) use ($year) {
             // Hitung Surat Tugas Approved per Kategori
             $dlkCount = $user->letters()
+                ->regular()
                 ->where('status', 'Approved')
                 ->where(function($q) {
                     $q->where('category', 'DLK')
@@ -33,12 +34,14 @@ class TravelRecapController extends Controller
                 ->count();
 
             $dlpCount = $user->letters()
+                ->regular()
                 ->where('status', 'Approved')
                 ->where('category', 'DLP')
                 ->whereYear('date_start', $year)
                 ->count();
 
             $dlnCount = $user->letters()
+                ->regular()
                 ->where('status', 'Approved')
                 ->where('category', 'DLN')
                 ->whereYear('date_start', $year)

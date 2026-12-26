@@ -18,6 +18,7 @@ class ScheduleController extends Controller
             ->get();
 
         $dutyLetters = $user->letters()
+            ->regular()
             ->where('status', 'Approved')
             ->where('date_start', '>=', now()->subMonths(2)->startOfMonth()->toDateString())
             ->orderBy('date_start', 'desc')

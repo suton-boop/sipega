@@ -43,6 +43,7 @@ class ArchiveController extends Controller
             ->get();
 
         $formalLetters = $user->letters()
+            ->regular()
             ->orderBy('date_start', 'desc')
             ->take(30)
             ->get();
@@ -85,7 +86,7 @@ class ArchiveController extends Controller
         $month = $request->get('month', '');
         $q = trim((string) $request->get('q', ''));
 
-        $lettersQuery = Letter::with('users')->orderByDesc('date_start')->orderByDesc('id');
+        $lettersQuery = Letter::regular()->with('users')->orderByDesc('date_start')->orderByDesc('id');
 
         if (!$isPrivileged) {
             $lettersQuery->where(function ($sub) use ($user) {
@@ -146,7 +147,7 @@ class ArchiveController extends Controller
         $q = trim((string) $request->get('q', ''));
 
         // SK Kepegawaian
-        $skQuery = Letter::with('users')->where('type', 'SK')->orderByDesc('date_start');
+        $skQuery = Letter::regular()->with('users')->where('type', 'SK')->orderByDesc('date_start');
         if (!$isPrivileged) {
             $skQuery->where(function ($sub) use ($user) {
                 $sub->whereHas('users', fn ($u) => $u->where('users.id', $user->id))
@@ -251,7 +252,7 @@ class ArchiveController extends Controller
         if ($hasSearched) {
             // 1. Arsip Surat (SK & ST)
             if (in_array($kategori, ['all', 'surat', 'kepegawaian'])) {
-                $letters = Letter::query()
+                $letters = Letter::regular()
                     ->when(!$isPrivileged, fn ($qr) => $qr->where(fn ($s) => $s->whereHas('users', fn ($u) => $u->where('users.id', $user->id))->orWhere('status', 'Approved')))
                     ->when($kategori === 'kepegawaian', fn ($qr) => $qr->where('type', 'SK'))
                     ->when($month !== '', fn ($qr) => $qr->where('date_start', 'like', "{$month}%"))

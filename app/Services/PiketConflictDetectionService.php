@@ -88,14 +88,15 @@ class PiketConflictDetectionService
         ->first();
 
         if ($letter) {
+            $maskSpecial = (bool) $letter->is_special && auth()->user()?->role !== 'Kasubag';
             return [
                 'has_conflict' => true,
                 'conflict_type' => 'surat_tugas',
-                'reference_number' => $letter->number,
-                'title' => $letter->title ?: 'Surat Tugas / Undangan Kedinasan',
+                'reference_number' => $maskSpecial ? '-' : $letter->number,
+                'title' => $maskSpecial ? 'Dinas Luar (DL)' : ($letter->title ?: 'Surat Tugas / Undangan Kedinasan'),
                 'start_date' => Carbon::parse($letter->date_start)->toDateString(),
                 'end_date' => $letter->date_end ? Carbon::parse($letter->date_end)->toDateString() : Carbon::parse($letter->date_start)->toDateString(),
-                'description' => "Surat Tugas Resmi: {$letter->title} (No: {$letter->number})",
+                'description' => $maskSpecial ? 'Pegawai sedang bertugas Dinas Luar (DL).' : "Surat Tugas Resmi: {$letter->title} (No: {$letter->number})",
             ];
         }
 

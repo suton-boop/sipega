@@ -45,7 +45,7 @@ class KedinasanApiController extends Controller
         $user = $request->user();
         $privileged = in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']);
 
-        $query = Letter::query();
+        $query = Letter::regular();
         if (! $privileged) {
             $query->where(function ($sub) use ($user) {
                 $sub->where('created_by', $user->id)
@@ -98,7 +98,7 @@ class KedinasanApiController extends Controller
         $user = $request->user();
         $privileged = in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']);
 
-        $letter = Letter::with(['users:id,name,nip,position,golongan', 'externalParticipants'])->findOrFail($id);
+        $letter = Letter::regular()->with(['users:id,name,nip,position,golongan', 'externalParticipants'])->findOrFail($id);
 
         if (! $privileged && $letter->created_by !== $user->id && ! $letter->users->contains('id', $user->id)) {
             return response()->json(['message' => 'Akses ditolak.'], 403);

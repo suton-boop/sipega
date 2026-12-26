@@ -276,11 +276,13 @@
                         <div class="text-[11px] text-gray-300 flex items-center gap-1.5 pt-0.5">
                             <span class="text-orange-400">📍</span> <span>${d.location}</span>
                         </div>
+                        ${d.url ? `
                         <div class="pt-2 border-t border-white/10">
-                            <a href="/letters/${d.id}" class="inline-flex items-center gap-1 text-[11px] font-bold text-orange-300 hover:text-white transition underline">
-                                <span>Lihat Rincian Surat Tugas</span> &rarr;
+                            <a href="${d.url}" class="inline-flex items-center gap-1 text-[11px] font-bold text-orange-300 hover:text-white transition underline">
+                                <span>Lihat Rincian Surat</span> &rarr;
                             </a>
                         </div>
+                        ` : ''}
                     </div>
                 `).join('');
                 dutyBox.classList.remove('hidden');

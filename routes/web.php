@@ -7,6 +7,7 @@ use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\TukinController;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\Admin\LetterController;
+use App\Http\Controllers\Admin\SpecialLetterController;
 use App\Http\Controllers\AssignmentLetterController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\UserController;
@@ -309,6 +310,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/letters/{id}/approve', [LetterController::class, 'approve'])->name('letters.approve');
     Route::post('/letters/{id}/unapprove', [LetterController::class, 'unapprove'])->name('letters.unapprove');
     Route::post('/letters/{id}/reject', [LetterController::class, 'reject'])->name('letters.reject');
+
+    // SURAT KHUSUS (Menu & Fitur Eksklusif Level Kasubag)
+    Route::get('/special-letters/check-conflicts', [SpecialLetterController::class, 'checkConflicts'])->name('special-letters.check_conflicts');
+    Route::resource('special-letters', SpecialLetterController::class);
+    Route::get('/special-letters/{id}/st/pdf', [SpecialLetterController::class, 'downloadPdfSt'])->name('special-letters.pdf_st');
+    Route::get('/special-letters/{id}/sk/pdf', [SpecialLetterController::class, 'downloadPdfSk'])->name('special-letters.pdf_sk');
+    Route::post('/special-letters/{id}/approve', [SpecialLetterController::class, 'approve'])->name('special-letters.approve');
+    Route::post('/special-letters/{id}/unapprove', [SpecialLetterController::class, 'unapprove'])->name('special-letters.unapprove');
+    Route::post('/special-letters/{id}/reject', [SpecialLetterController::class, 'reject'])->name('special-letters.reject');
 
     // KALENDER KERJA
     Route::get('/calendar', [CalendarController::class, 'index'])->name('admin.calendar.index');

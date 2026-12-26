@@ -13,12 +13,38 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class LetterController extends Controller
 {
+    protected bool $isSpecial = false;
+    protected string $routePrefix = 'letters';
+    protected string $letterLabel = 'Surat Tugas';
+
+    protected function authorizeContextAccess(): void
+    {
+        if ($this->isSpecial && auth()->user()?->role !== 'Kasubag') {
+            abort(403, 'Akses Ditolak: Menu Surat Khusus hanya tersedia untuk level Kasubag.');
+        }
+    }
+
+    protected function baseQuery()
+    {
+        return $this->isSpecial ? Letter::special() : Letter::regular();
+    }
+
+    protected function contextViewData(array $data = []): array
+    {
+        return array_merge([
+            'isSpecial' => $this->isSpecial,
+            'routePrefix' => $this->routePrefix,
+            'letterLabel' => $this->letterLabel,
+        ], $data);
+    }
+
     public function index(Request $request)
     {
-        $query = Letter::with(['users', 'externalParticipants', 'creator']);
+        $this->authorizeContextAccess();
+        $query = $this->baseQuery()->with(['users', 'externalParticipants', 'creator']);
 
         // Level Pegawai hanya melihat yang sudah Approved yang menugaskan dirinya
-        if (auth()->user()->role === 'Pegawai') {
+        if (!$this->isSpecial && auth()->user()->role === 'Pegawai') {
             $query->where('status', 'Approved')
                   ->whereHas('users', function($q) {
                       $q->where('users.id', auth()->id());
@@ -54,9 +80,9 @@ class LetterController extends Controller
         $letters = $query->latest()->paginate(15)->withQueryString();
 
         // Statistik ringkas: Khusus level Pegawai, hanya hitung rekap penugasan DL miliknya sendiri
-        if (auth()->user()->role === 'Pegawai') {
+        if (!$this->isSpecial && auth()->user()->role === 'Pegawai') {
             $user = auth()->user();
-            $approvedLetters = $user->letters()->where('letters.status', 'Approved');
+            $approvedLetters = $user->letters()->regular()->where('letters.status', 'Approved');
 
             $stats = [
                 'total' => (clone $approvedLetters)->count(),
@@ -69,29 +95,31 @@ class LetterController extends Controller
                 'approved' => (clone $approvedLetters)->count(),
             ];
         } else {
-            // Statistik ringkas untuk Kasubag/Admin/Pimpinan/Operator (Semua Surat)
+            // Statistik ringkas untuk Kasubag/Admin/Pimpinan/Operator
+            $statsBase = $this->baseQuery();
             $stats = [
-                'total' => Letter::count(),
-                'dlk' => Letter::where(function($q) {
+                'total' => (clone $statsBase)->count(),
+                'dlk' => (clone $statsBase)->where(function($q) {
                     $q->where('category', 'DLK')->orWhereNull('category');
                 })->count(),
-                'dlp' => Letter::where('category', 'DLP')->count(),
-                'dln' => Letter::where('category', 'DLN')->count(),
-                'draft' => Letter::where('status', 'Draft')->count(),
-                'approved' => Letter::where('status', 'Approved')->count(),
+                'dlp' => (clone $statsBase)->where('category', 'DLP')->count(),
+                'dln' => (clone $statsBase)->where('category', 'DLN')->count(),
+                'draft' => (clone $statsBase)->where('status', 'Draft')->count(),
+                'approved' => (clone $statsBase)->where('status', 'Approved')->count(),
             ];
         }
 
         $suggestedNextNumber = Letter::generateNextNumber();
-        return view('admin.letters.index', compact('letters', 'stats', 'suggestedNextNumber'));
+        return view('admin.letters.index', $this->contextViewData(compact('letters', 'stats', 'suggestedNextNumber')));
     }
 
     public function show($id)
     {
-        $letter = Letter::with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
 
         // Jika role Pegawai, pastikan dia ditugaskan di surat ini atau suratnya berstatus Approved
-        if (auth()->user()->role === 'Pegawai') {
+        if (!$this->isSpecial && auth()->user()->role === 'Pegawai') {
             $isAssigned = $letter->users->contains('id', auth()->id());
             if (!$isAssigned && $letter->status !== 'Approved') {
                 return abort(403, 'Akses Ditolak: Anda tidak terdaftar pada penugasan surat ini.');
@@ -99,11 +127,12 @@ class LetterController extends Controller
         }
 
         $suggestedNextNumber = Letter::generateNextNumber();
-        return view('admin.letters.show', compact('letter', 'suggestedNextNumber'));
+        return view('admin.letters.show', $this->contextViewData(compact('letter', 'suggestedNextNumber')));
     }
 
     public function create()
     {
+        $this->authorizeContextAccess();
         $users = User::orderBy('name')->get();
         $externalPartners = ExternalPartner::orderBy('institution')->orderBy('name')->get();
         
@@ -116,11 +145,12 @@ class LetterController extends Controller
             'position' => 'Kepala Balai Penjaminan Mutu Pendidikan Provinsi Kalimantan Timur'
         ];
 
-        return view('admin.letters.create', compact('users', 'externalPartners', 'nextNumber', 'defaultSignatory'));
+        return view('admin.letters.create', $this->contextViewData(compact('users', 'externalPartners', 'nextNumber', 'defaultSignatory')));
     }
 
     public function store(Request $request)
     {
+        $this->authorizeContextAccess();
         $request->validate([
             'st_model' => 'required|in:model_1,model_2,model_3,model_4,model_5',
             'category' => 'required|in:DLK,DLP,DLN',
@@ -184,6 +214,7 @@ class LetterController extends Controller
 
         $letter = Letter::create([
             'type' => 'ST',
+            'is_special' => $this->isSpecial,
             'st_model' => $request->st_model,
             'category' => $request->category,
             'number' => $finalNumber,
@@ -221,24 +252,37 @@ class LetterController extends Controller
 
         $this->syncParticipants($letter, $request->participants, $request->st_model);
 
-        $msg = ($status === 'Approved') 
-            ? 'Surat Tugas berhasil dibuat dan langsung Disetujui (Approved). Penugasan otomatis dihitung pada Rekap Tugas!'
-            : 'Surat Tugas berhasil disimpan sebagai Draft.';
+        if ($this->isSpecial && $status === 'Approved') {
+            $letter->fresh('users')->syncSpecialDlAttendance();
+        }
 
-        return redirect()->route('letters.index')->with('success', $msg);
+        if ($this->isSpecial) {
+            $msg = ($status === 'Approved')
+                ? 'Surat Khusus berhasil dibuat dan langsung Disetujui (Approved). Status pegawai otomatis menjadi DL!'
+                : 'Surat Khusus berhasil disimpan sebagai Draft.';
+        } else {
+            $msg = ($status === 'Approved') 
+                ? 'Surat Tugas berhasil dibuat dan langsung Disetujui (Approved). Penugasan otomatis dihitung pada Rekap Tugas!'
+                : 'Surat Tugas berhasil disimpan sebagai Draft.';
+        }
+
+        return redirect()->route($this->routePrefix . '.index')->with('success', $msg);
     }
 
     public function edit($id)
     {
-        $letter = Letter::with(['users', 'externalParticipants'])->findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with(['users', 'externalParticipants'])->findOrFail($id);
         $users = User::orderBy('name')->get();
         $externalPartners = ExternalPartner::orderBy('institution')->orderBy('name')->get();
-        return view('admin.letters.edit', compact('letter', 'users', 'externalPartners'));
+        return view('admin.letters.edit', $this->contextViewData(compact('letter', 'users', 'externalPartners')));
     }
 
     public function update(Request $request, $id)
     {
-        $letter = Letter::findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
+        $previousDatesByUser = $this->isSpecial ? $letter->getExecutionDatesMap() : [];
 
         $request->validate([
             'st_model' => 'required|in:model_1,model_2,model_3,model_4,model_5',
@@ -323,14 +367,28 @@ class LetterController extends Controller
         ]);
 
         if ($request->action_type === 'approve') {
-            $letter->update(['status' => 'Approved']);
+            $letter->update([
+                'status' => 'Approved',
+                'number' => $letter->number ?: Letter::generateNextNumber(),
+                'verification_token' => $letter->verification_token ?: bin2hex(random_bytes(16)),
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+            ]);
         } elseif ($request->action_type === 'unapprove') {
-            $letter->update(['status' => 'Draft']);
+            $letter->update([
+                'status' => 'Draft',
+                'approved_by' => null,
+                'approved_at' => null,
+            ]);
         }
 
         $this->syncParticipants($letter, $request->participants, $request->st_model);
 
-        return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil diperbarui.');
+        if ($this->isSpecial) {
+            $letter->fresh('users')->syncSpecialDlAttendance($previousDatesByUser);
+        }
+
+        return redirect()->route($this->routePrefix . '.index')->with('success', "{$this->letterLabel} berhasil diperbarui.");
     }
 
     protected function syncParticipants(Letter $letter, array $participants, string $stModel): void
@@ -428,6 +486,7 @@ class LetterController extends Controller
 
     public function approve(Request $request, $id)
     {
+        $this->authorizeContextAccess();
         if (!in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
             return abort(403, 'Akses Ditolak.');
         }
@@ -437,7 +496,7 @@ class LetterController extends Controller
             'number' => 'nullable|string|max:120',
         ]);
 
-        $letter = Letter::with('users')->findOrFail($id);
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
 
         // Verifikasi ketat tidak ada bentrok sebelum di-approve
         $headerDates = $letter->getExecutionDatesForUser(null);
@@ -492,16 +551,23 @@ class LetterController extends Controller
             'approved_at' => now(),
         ]);
 
+        if ($this->isSpecial) {
+            $letter->fresh('users')->syncSpecialDlAttendance();
+            return back()->with('success', "Surat Khusus ({$finalNumber}) berhasil Disetujui! Status kehadiran pegawai otomatis menjadi DL, serta tanda tangan Kepala, stempel, dan barcode PDF417 telah diaktifkan.");
+        }
+
         return back()->with('success', "Surat Tugas ({$finalNumber}) berhasil Disetujui! Tanda tangan Kepala, stempel, dan barcode PDF417 verifikasi telah diaktifkan.");
     }
 
     public function unapprove($id)
     {
+        $this->authorizeContextAccess();
         if (!in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
             return abort(403, 'Akses Ditolak.');
         }
 
-        $letter = Letter::with('users')->findOrFail($id);
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
+        $previousDates = $this->isSpecial ? $letter->getExecutionDatesMap() : [];
         
         $letter->update([
             'status' => 'Draft',
@@ -509,23 +575,36 @@ class LetterController extends Controller
             'approved_at' => null,
         ]);
 
+        if ($this->isSpecial) {
+            $letter->removeSpecialDlAttendance($previousDates);
+            return back()->with('success', 'Persetujuan Surat Khusus ' . ($letter->number ?: '') . ' berhasil DIBATALKAN. Status kembali menjadi DRAFT dan status DL otomatis disinkronkan.');
+        }
+
         return back()->with('success', 'Persetujuan Surat Tugas ' . ($letter->number ?: '') . ' berhasil DIBATALKAN. Status kembali menjadi DRAFT dan perhitungan Rekap Dinas Luar otomatis disinkronkan.');
     }
 
     public function reject($id)
     {
+        $this->authorizeContextAccess();
         if (!in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
             return abort(403, 'Akses Ditolak.');
         }
 
-        $letter = Letter::with('users')->findOrFail($id);
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
+        $previousDates = $this->isSpecial ? $letter->getExecutionDatesMap() : [];
         $letter->update(['status' => 'Rejected']);
+
+        if ($this->isSpecial) {
+            $letter->removeSpecialDlAttendance($previousDates);
+            return back()->with('success', 'Surat Khusus ditolak (Rejected). Status DL pegawai otomatis disinkronkan.');
+        }
 
         return back()->with('success', 'Surat Tugas ditolak (Rejected). Data tidak dihitung dalam Rekap Dinas Luar.');
     }
 
     public function checkConflicts(Request $request)
     {
+        $this->authorizeContextAccess();
         $request->validate([
             'execution_date_mode' => 'nullable|in:range,custom',
             'date_start' => 'required_unless:execution_date_mode,custom|nullable|date',
@@ -625,8 +704,8 @@ class LetterController extends Controller
         $query = Letter::where('status', 'Approved')
             ->where(function ($q) use ($minTarget, $maxTarget) {
                 $q->where(function ($sub) use ($minTarget, $maxTarget) {
-                    $sub->where('date_start', '<=', $maxTarget)
-                        ->whereRaw('COALESCE(date_end, date_start) >= ?', [$minTarget]);
+                    $sub->whereDate('date_start', '<=', $maxTarget)
+                        ->whereRaw('DATE(COALESCE(date_end, date_start)) >= ?', [$minTarget]);
                 })->orWhereHas('users', function ($u) {
                     $u->whereNotNull('letter_user.execution_dates_list');
                 });
@@ -662,15 +741,16 @@ class LetterController extends Controller
 
                 if (!isset($conflicts[$u->id])) {
                     $dateText = $approved->getFormattedParticipantDates($u->pivot);
+                    $maskSpecial = (bool) $approved->is_special && auth()->user()?->role !== 'Kasubag';
 
                     $conflicts[$u->id] = [
                         'user_id' => $u->id,
                         'user_name' => $u->name,
                         'user_nip' => $u->nip ?? '-',
-                        'letter_id' => $approved->id,
-                        'letter_number' => $approved->number ?? '-',
-                        'title' => $approved->title,
-                        'location' => $approved->location ?? '-',
+                        'letter_id' => $maskSpecial ? null : $approved->id,
+                        'letter_number' => $maskSpecial ? '-' : ($approved->number ?? '-'),
+                        'title' => $maskSpecial ? 'Dinas Luar (DL)' : $approved->title,
+                        'location' => $maskSpecial ? '-' : ($approved->location ?? '-'),
                         'date_range' => $dateText,
                         'overlap_dates' => $overlap,
                         'date_start' => $approved->date_start ? $approved->date_start->format('Y-m-d') : '',
@@ -685,7 +765,8 @@ class LetterController extends Controller
 
     public function downloadPdfSt($id)
     {
-        $letter = Letter::with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with(['users', 'externalParticipants', 'creator', 'approver'])->findOrFail($id);
 
         $ttdBase64 = '';
         $stempelBase64 = '';
@@ -711,7 +792,8 @@ class LetterController extends Controller
             'defaultFont' => 'Bookman'
         ]);
 
-        $fileName = 'Surat_Tugas_' . str_replace(['/', '\\', ' '], '_', $letter->number ?? $letter->id) . '.pdf';
+        $prefix = $this->isSpecial ? 'Surat_Khusus_' : 'Surat_Tugas_';
+        $fileName = $prefix . str_replace(['/', '\\', ' '], '_', $letter->number ?? $letter->id) . '.pdf';
         return $pdf->stream($fileName);
     }
 
@@ -728,7 +810,8 @@ class LetterController extends Controller
 
     public function downloadPdfSk($id)
     {
-        $letter = Letter::with('users')->findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
         $pdf = Pdf::loadView('admin.letters.pdf_sk', compact('letter'));
         $pdf->setPaper('a4', 'portrait');
         return $pdf->stream('Surat_Keputusan_' . str_replace('/', '_', $letter->number) . '.pdf');
@@ -736,10 +819,15 @@ class LetterController extends Controller
 
     public function destroy($id)
     {
-        $letter = Letter::findOrFail($id);
+        $this->authorizeContextAccess();
+        $letter = $this->baseQuery()->with('users')->findOrFail($id);
+        $previousDates = $this->isSpecial ? $letter->getExecutionDatesMap() : [];
+        if ($this->isSpecial) {
+            $letter->removeSpecialDlAttendance($previousDates);
+        }
         $letter->users()->detach();
         $letter->externalParticipants()->delete();
         $letter->delete();
-        return redirect()->route('letters.index')->with('success', 'Surat Tugas berhasil dihapus.');
+        return redirect()->route($this->routePrefix . '.index')->with('success', "{$this->letterLabel} berhasil dihapus.");
     }
 }

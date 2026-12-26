@@ -1,12 +1,20 @@
+@php
+    $isSpecial = $isSpecial ?? false;
+    $routePrefix = $routePrefix ?? ($isSpecial ? 'special-letters' : 'letters');
+    $letterLabel = $letterLabel ?? ($isSpecial ? 'Surat Khusus' : 'Surat Tugas');
+@endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div>
-                <a href="{{ route('letters.index') }}" class="text-xs font-bold text-gray-400 hover:text-sipega-navy flex items-center gap-1 mb-1">
-                    ← Kembali ke Daftar Surat Tugas
+                <a href="{{ route($routePrefix . '.index') }}" class="text-xs font-bold text-gray-400 hover:text-sipega-navy flex items-center gap-1 mb-1">
+                    ← Kembali ke Daftar {{ $letterLabel }}
                 </a>
-                <h2 class="font-black text-2xl text-sipega-navy leading-tight uppercase tracking-wider">
-                    📝 Buat Surat Tugas Baru
+                <h2 class="font-black text-2xl text-sipega-navy leading-tight uppercase tracking-wider flex items-center gap-2">
+                    <span>{{ $isSpecial ? '🔐' : '📝' }} Buat {{ $letterLabel }} Baru</span>
+                    @if($isSpecial)
+                        <span class="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-black rounded-full uppercase tracking-widest">Khusus Kasubag • Status DL</span>
+                    @endif
                 </h2>
             </div>
         </div>
@@ -28,15 +36,21 @@
             </div>
             @endif
 
-            <form action="{{ route('letters.store') }}" method="POST" id="stForm">
+            <form action="{{ route($routePrefix . '.store') }}" method="POST" id="stForm">
                 @csrf
 
                 <!-- 1. PILIH MODEL SURAT TUGAS (5 MODEL) -->
                 <div class="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-gray-100 shadow-xl space-y-6">
                     <div>
                         <span class="text-[10px] font-black uppercase tracking-widest text-sipega-orange bg-orange-50 px-3 py-1 rounded-full border border-orange-100">LANGKAH 1</span>
-                        <h3 class="text-xl font-black text-sipega-navy mt-2">Pilih Model Surat Tugas</h3>
-                        <p class="text-xs text-gray-400 font-bold mt-0.5">Sesuaikan dengan format fisik dokumen resmi BPMP Kalimantan Timur</p>
+                        <h3 class="text-xl font-black text-sipega-navy mt-2">Pilih Model {{ $letterLabel }}</h3>
+                        <p class="text-xs text-gray-400 font-bold mt-0.5">
+                            @if($isSpecial)
+                                Pilihan model sama dengan Surat Tugas resmi BPMP Kalimantan Timur. Pegawai yang ditugaskan akan otomatis berstatus <b>DL</b> setelah disetujui.
+                            @else
+                                Sesuaikan dengan format fisik dokumen resmi BPMP Kalimantan Timur
+                            @endif
+                        </p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -492,7 +506,7 @@
                         <!-- Hidden action_type -->
                         <input type="hidden" name="action_type" id="actionType" value="save">
 
-                        <a href="{{ route('letters.index') }}" class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs uppercase tracking-widest rounded-2xl transition">
+                        <a href="{{ route($routePrefix . '.index') }}" class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs uppercase tracking-widest rounded-2xl transition">
                             Batal
                         </a>
 
@@ -949,7 +963,7 @@
                         if (this.executionDateMode === 'custom') {
                             this.customDates.forEach(d => params.append('execution_dates_list[]', d));
                         }
-                        const res = await fetch(`{{ route('letters.check_conflicts') }}?${params.toString()}`);
+                        const res = await fetch(`{{ route($routePrefix . '.check_conflicts') }}?${params.toString()}`);
                         const data = await res.json();
                         if (data.success) {
                             this.busyUsers = data.conflicts || {};

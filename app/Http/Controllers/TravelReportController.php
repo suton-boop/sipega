@@ -71,9 +71,9 @@ class TravelReportController extends Controller
 
         // Ambil daftar surat tugas yang sudah disetujui (Approved) untuk referensi auto-fill
         if (in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
-            $letters = Letter::where('status', 'Approved')->latest()->get();
+            $letters = Letter::regular()->where('status', 'Approved')->latest()->get();
         } else {
-            $letters = $user->letters()->where('status', 'Approved')->latest()->get();
+            $letters = $user->letters()->regular()->where('status', 'Approved')->latest()->get();
         }
 
         $selectedLetter = null;
@@ -230,9 +230,9 @@ class TravelReportController extends Controller
         }
 
         if (in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag'])) {
-            $letters = Letter::where('status', 'Approved')->latest()->get();
+            $letters = Letter::regular()->where('status', 'Approved')->latest()->get();
         } else {
-            $letters = $user->letters()->where('status', 'Approved')->latest()->get();
+            $letters = $user->letters()->regular()->where('status', 'Approved')->latest()->get();
         }
 
         return view('travel_reports.edit', compact('report', 'letters', 'user'));

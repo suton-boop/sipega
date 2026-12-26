@@ -8,6 +8,7 @@ class Letter extends Model
 {
     protected $fillable = [
         'type',
+        'is_special',
         'st_model',
         'category',
         'number',
@@ -45,6 +46,7 @@ class Letter extends Model
     ];
 
     protected $casts = [
+        'is_special' => 'boolean',
         'show_keterangan' => 'boolean',
         'break_closing_paragraph' => 'boolean',
         'invitation_date' => 'date',
@@ -55,6 +57,139 @@ class Letter extends Model
         'signed_at' => 'date',
         'approved_at' => 'datetime',
     ];
+
+    public function scopeRegular($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('is_special', false)->orWhereNull('is_special');
+        });
+    }
+
+    public function scopeSpecial($query)
+    {
+        return $query->where('is_special', true);
+    }
+
+    /**
+     * Kumpulkan peta [user_id => array<Y-m-d>] untuk seluruh peserta internal surat ini.
+     */
+    public function getExecutionDatesMap(): array
+    {
+        $this->loadMissing('users');
+        $map = [];
+        foreach ($this->users as $u) {
+            $map[(int) $u->id] = $this->getExecutionDatesForUser($u->id);
+        }
+        return $map;
+    }
+
+    /**
+     * Sinkronkan status kehadiran DL di tabel attendance_logs untuk Surat Khusus yang Disetujui.
+     * Catatan dibuat generik ("Dinas Luar (DL)") agar isi/nomor surat khusus tidak bocor ke modul lain.
+     */
+    public function syncSpecialDlAttendance(array $previousDatesByUser = []): void
+    {
+        if (!$this->is_special) {
+            return;
+        }
+
+        if ($this->status !== 'Approved') {
+            $this->removeSpecialDlAttendance($previousDatesByUser ?: $this->getExecutionDatesMap());
+            return;
+        }
+
+        $currentMap = $this->getExecutionDatesMap();
+
+        // Bersihkan tanggal lama yang tidak lagi termasuk dalam surat ini
+        $removedMap = [];
+        foreach ($previousDatesByUser as $userId => $oldDates) {
+            $newDates = $currentMap[$userId] ?? [];
+            $diff = array_values(array_diff($oldDates, $newDates));
+            if (!empty($diff)) {
+                $removedMap[(int) $userId] = $diff;
+            }
+        }
+        if (!empty($removedMap)) {
+            $this->removeSpecialDlAttendance($removedMap);
+        }
+
+        foreach ($currentMap as $userId => $dates) {
+            foreach ($dates as $dateStr) {
+                $log = AttendanceLog::where('user_id', $userId)
+                    ->whereDate('date', $dateStr)
+                    ->first();
+
+                if ($log) {
+                    $log->update([
+                        'status' => 'DL',
+                        'tl_minutes' => 0,
+                        'psw_minutes' => 0,
+                        'approval_status' => 'Approved',
+                        'source' => 'ST',
+                        'notes' => empty($log->notes) ? 'Dinas Luar (DL)' : $log->notes,
+                    ]);
+                } else {
+                    AttendanceLog::create([
+                        'user_id' => $userId,
+                        'date' => $dateStr,
+                        'tl_minutes' => 0,
+                        'psw_minutes' => 0,
+                        'status' => 'DL',
+                        'notes' => 'Dinas Luar (DL)',
+                        'approval_status' => 'Approved',
+                        'source' => 'ST',
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Hapus baris attendance_logs DL otomatis milik Surat Khusus (hanya jika tidak ada scan mesin
+     * dan tidak ada surat tugas lain yang masih Approved pada tanggal tersebut).
+     */
+    public function removeSpecialDlAttendance(?array $datesByUser = null): void
+    {
+        if (!$this->is_special) {
+            return;
+        }
+
+        $map = $datesByUser ?? $this->getExecutionDatesMap();
+
+        foreach ($map as $userId => $dates) {
+            $user = User::find($userId);
+            if (!$user) {
+                continue;
+            }
+
+            foreach (array_unique($dates) as $dateStr) {
+                $stillCoveredByOtherLetter = self::where('id', '!=', $this->id)
+                    ->where('status', 'Approved')
+                    ->whereHas('users', fn ($q) => $q->where('users.id', $userId))
+                    ->with('users')
+                    ->get()
+                    ->contains(fn (self $other) => in_array($dateStr, $other->getExecutionDatesForUser($userId), true));
+
+                $stillCoveredByQuickSt = AssignmentLetter::whereDate('date', '<=', $dateStr)
+                    ->whereRaw('COALESCE(end_date, date) >= ?', [$dateStr])
+                    ->whereHas('users', fn ($q) => $q->where('users.id', $userId))
+                    ->exists();
+
+                if ($stillCoveredByOtherLetter || $stillCoveredByQuickSt) {
+                    continue;
+                }
+
+                AttendanceLog::where('user_id', $userId)
+                    ->whereDate('date', $dateStr)
+                    ->where('source', 'ST')
+                    ->where('status', 'DL')
+                    ->where('notes', 'Dinas Luar (DL)')
+                    ->whereNull('check_in')
+                    ->whereNull('check_out')
+                    ->delete();
+            }
+        }
+    }
 
     public function creator()
     {

@@ -53,14 +53,16 @@ class CalendarController extends Controller
                 if (!isset($dutyDates[$dateStr])) {
                     $dutyDates[$dateStr] = [];
                 }
+                $maskSpecial = (bool) $letter->is_special && auth()->user()->role !== 'Kasubag';
                 $dutyDates[$dateStr][] = [
-                    'id' => $letter->id,
-                    'number' => $letter->number ?? 'Tanpa Nomor',
-                    'title' => $letter->title,
-                    'location' => $letter->location ?? 'Lokasi Penugasan',
+                    'id' => $maskSpecial ? null : $letter->id,
+                    'number' => $maskSpecial ? '-' : ($letter->number ?? 'Tanpa Nomor'),
+                    'title' => $maskSpecial ? 'Dinas Luar (DL)' : $letter->title,
+                    'location' => $maskSpecial ? '-' : ($letter->location ?? 'Lokasi Penugasan'),
                     'category' => $letter->category,
-                    'category_label' => $letter->category_label,
+                    'category_label' => $maskSpecial ? 'Dinas Luar (DL)' : $letter->category_label,
                     'dates' => Carbon::parse($letter->date_start)->translatedFormat('d M Y') . ($letter->date_end ? ' s.d ' . Carbon::parse($letter->date_end)->translatedFormat('d M Y') : ''),
+                    'url' => $maskSpecial ? null : route($letter->is_special ? 'special-letters.show' : 'letters.show', $letter->id),
                 ];
                 $cur->addDay();
             }

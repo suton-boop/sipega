@@ -353,7 +353,8 @@ class EvidenceController extends Controller
             ->get()
             ->groupBy('user_id');
 
-        $monthApprovedSTs = Letter::where('type', 'ST')
+        $monthApprovedSTs = Letter::regular()
+            ->where('type', 'ST')
             ->where('status', 'Approved')
             ->where(function ($q) use ($startStr, $endStr) {
                 $q->where(function ($sub) use ($startStr, $endStr) {
@@ -465,6 +466,7 @@ class EvidenceController extends Controller
     private function getApprovedSTsForUserInMonth(User $emp, string $startStr, string $endStr)
     {
         return $emp->letters()
+            ->regular()
             ->where('type', 'ST')
             ->where('status', 'Approved')
             ->where(function ($q) use ($startStr, $endStr) {

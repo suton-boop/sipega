@@ -118,11 +118,12 @@ class DutySimulationController extends Controller
                     $conflictMap[$u->id] = [];
                 }
 
+                $maskSpecial = (bool) $letter->is_special && auth()->user()?->role !== 'Kasubag';
                 $conflictMap[$u->id][] = [
-                    'letter_id'     => $letter->id,
-                    'letter_number' => $letter->number ?? "ST-{$letter->id}",
-                    'title'         => $letter->title,
-                    'location'      => $letter->location ?? 'Sesuai ST',
+                    'letter_id'     => $maskSpecial ? null : $letter->id,
+                    'letter_number' => $maskSpecial ? '-' : ($letter->number ?? "ST-{$letter->id}"),
+                    'title'         => $maskSpecial ? 'Dinas Luar (DL)' : $letter->title,
+                    'location'      => $maskSpecial ? '-' : ($letter->location ?? 'Sesuai ST'),
                     'category'      => $letter->category ?? 'DLK',
                     'date_start'    => $stStart->format('Y-m-d'),
                     'date_end'      => $stEnd->format('Y-m-d'),
@@ -138,6 +139,7 @@ class DutySimulationController extends Controller
 
             // Riwayat Tugas Tahun Berjalan (DLK, DLP, DLN)
             $approvedYearLetters = $user->letters()
+                ->regular()
                 ->where('status', 'Approved')
                 ->whereYear('date_start', $year)
                 ->get();

@@ -39,6 +39,7 @@ class ArchiveApiController extends Controller
             ->get(['id', 'letter_number', 'title', 'date', 'end_date', 'location', 'type']);
 
         $formalLetters = $user->letters()
+            ->regular()
             ->orderByDesc('date_start')
             ->take(30)
             ->get(['letters.id', 'letters.type', 'letters.number', 'letters.title', 'letters.date_start', 'letters.date_end', 'letters.status', 'letters.verification_token']);
@@ -69,7 +70,7 @@ class ArchiveApiController extends Controller
         $q = trim((string) $request->input('q', ''));
         $type = $request->input('type');
 
-        $lettersQuery = Letter::query();
+        $lettersQuery = Letter::regular();
         if (! $privileged) {
             $lettersQuery->where(function ($sub) use ($user) {
                 $sub->where('created_by', $user->id)
@@ -122,7 +123,7 @@ class ArchiveApiController extends Controller
         $user = $request->user();
         $privileged = $this->isPrivileged($user);
 
-        $skQuery = Letter::where('type', 'SK');
+        $skQuery = Letter::regular()->where('type', 'SK');
         if (! $privileged) {
             $skQuery->where(function ($sub) use ($user) {
                 $sub->where('created_by', $user->id)
@@ -203,7 +204,7 @@ class ArchiveApiController extends Controller
         $user = $request->user();
         $privileged = $this->isPrivileged($user);
 
-        $letters = Letter::where(function ($sub) use ($q) {
+        $letters = Letter::regular()->where(function ($sub) use ($q) {
             $sub->where('number', 'like', "%{$q}%")
                 ->orWhere('title', 'like', "%{$q}%")
                 ->orWhere('location', 'like', "%{$q}%");

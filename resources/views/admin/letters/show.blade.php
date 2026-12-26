@@ -1,14 +1,19 @@
+@php
+    $isSpecial = $isSpecial ?? (bool) ($letter->is_special ?? false);
+    $routePrefix = $routePrefix ?? ($isSpecial ? 'special-letters' : 'letters');
+    $letterLabel = $letterLabel ?? ($isSpecial ? 'Surat Khusus' : 'Surat Tugas');
+@endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-                <a href="{{ url()->previous() != url()->current() ? url()->previous() : (auth()->user()->role === 'Pegawai' ? route('schedules.index') : route('letters.index')) }}" 
+                <a href="{{ url()->previous() != url()->current() ? url()->previous() : (auth()->user()->role === 'Pegawai' ? route('schedules.index') : route($routePrefix . '.index')) }}" 
                    class="text-xs font-bold text-gray-400 hover:text-sipega-navy flex items-center gap-1 mb-1 transition">
                     ← Kembali
                 </a>
                 <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-black uppercase tracking-widest text-sipega-orange bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                        {{ $letter->type === 'SK' ? 'SURAT KEPUTUSAN' : 'SURAT TUGAS RESMI' }}
+                    <span class="text-[10px] font-black uppercase tracking-widest {{ $isSpecial ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-sipega-orange bg-orange-50 border-orange-200' }} px-2.5 py-0.5 rounded-full border">
+                        {{ $isSpecial ? 'SURAT KHUSUS (STATUS DL)' : ($letter->type === 'SK' ? 'SURAT KEPUTUSAN' : 'SURAT TUGAS RESMI') }}
                     </span>
                     <span class="text-xs text-gray-400 font-bold">&bull;</span>
                     <span class="text-xs font-bold text-gray-500 font-mono">No: {{ $letter->number ?? '-' }}</span>
@@ -21,12 +26,12 @@
             <!-- Tombol Aksi Dokumen -->
             <div class="flex flex-wrap items-center gap-2">
                 @if($letter->type === 'SK')
-                    <a href="{{ route('letters.pdf_sk', $letter->id) }}" target="_blank" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
+                    <a href="{{ route($routePrefix . '.pdf_sk', $letter->id) }}" target="_blank" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
                         <span>📄</span> Cetak PDF SK
                     </a>
                 @else
-                    <a href="{{ route('letters.pdf_st', $letter->id) }}" target="_blank" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
-                        <span>📄</span> Cetak PDF Surat Tugas
+                    <a href="{{ route($routePrefix . '.pdf_st', $letter->id) }}" target="_blank" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
+                        <span>📄</span> Cetak PDF {{ $letterLabel }}
                     </a>
                 @endif
 
@@ -34,12 +39,12 @@
                     @if($letter->status !== 'Approved')
                         <button type="button"
                                 x-data=""
-                                @click="$dispatch('open-approve-st-modal', { url: '{{ route('letters.approve', $letter->id) }}', title: @js($letter->title), number: @js($letter->number ?? '') })"
+                                @click="$dispatch('open-approve-st-modal', { url: '{{ route($routePrefix . '.approve', $letter->id) }}', title: @js($letter->title), number: @js($letter->number ?? '') })"
                                 class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2 cursor-pointer">
                             <span>✅</span> Setujui (Approve)
                         </button>
                     @else
-                        <form action="{{ route('letters.unapprove', $letter->id) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan persetujuan Surat Tugas ini dan kembalikan ke Draft?')">
+                        <form action="{{ route($routePrefix . '.unapprove', $letter->id) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan persetujuan {{ $letterLabel }} ini dan kembalikan ke Draft?')">
                             @csrf
                             <button type="submit" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2 cursor-pointer">
                                 <span>🔄</span> Batalkan Approve
@@ -47,7 +52,7 @@
                         </form>
                     @endif
 
-                    <a href="{{ route('letters.edit', $letter->id) }}" class="px-5 py-2.5 bg-sipega-navy hover:bg-black text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
+                    <a href="{{ route($routePrefix . '.edit', $letter->id) }}" class="px-5 py-2.5 bg-sipega-navy hover:bg-black text-white text-xs font-black uppercase tracking-wider rounded-2xl transition shadow-lg flex items-center gap-2">
                         <span>✏️</span> Edit Surat
                     </a>
                 @endif

@@ -62,6 +62,7 @@ class AgendaController extends Controller
 
         // Get duty letters (Surat Tugas Resmi Approved) for suggestions
         $dutyLetters = $user->letters()
+            ->regular()
             ->where('status', 'Approved')
             ->where(function($q) use ($selectedDate) {
                 $q->whereDate('date_start', '<=', $selectedDate)
