@@ -48,7 +48,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/agenda', [KinerjaApiController::class, 'agenda']);
         Route::post('/agenda/items', [KinerjaApiController::class, 'storeAgendaItem']);
         Route::put('/agenda/items/{id}', [KinerjaApiController::class, 'updateAgendaItem']);
+        Route::post('/agenda/items/{id}', [KinerjaApiController::class, 'updateAgendaItem']);
+        Route::post('/agenda/items/{id}/generate-pdf', [KinerjaApiController::class, 'regenerateItemPdf']);
         Route::delete('/agenda/items/{id}', [KinerjaApiController::class, 'destroyAgendaItem']);
+        Route::delete('/agenda/attachments/{attachment}', [KinerjaApiController::class, 'destroyAttachment']);
 
         Route::get('/evidence', [KinerjaApiController::class, 'evidence']);
 
