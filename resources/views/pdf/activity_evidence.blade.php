@@ -347,20 +347,17 @@
         </table>
     @endif
 
-    <!-- TANDA TANGAN & QR VERIFIKASI ELEKTRONIK -->
+    <!-- TANDA TANGAN & BARCODE PDF417 VERIFIKASI ELEKTRONIK -->
     <table class="footer-table">
         <tr>
             <td style="padding-right: 15px; vertical-align: middle;">
                 @php
-                    $qrEvidenceUrl = route('agenda.item.view_pdf', $item->id);
-                    $qrEvidenceDataUri = \App\Support\LetterPdfAssets::makeQrDataUri($qrEvidenceUrl, 86);
+                    $barcodeEvidenceUrl = route('agenda.item.view_pdf', $item->id);
+                    $barcodeEvidenceDataUri = \App\Support\LetterPdfAssets::makePdf417DataUri($barcodeEvidenceUrl);
                 @endphp
-                @if(!empty($qrEvidenceDataUri))
-                    <div style="display: inline-block; width: 64pt; background-color: #0f172a; border-radius: 5pt; padding: 3pt; text-align: center;">
-                        <div style="background-color: #ffffff; border-radius: 3pt; padding: 3pt;">
-                            <img src="{{ $qrEvidenceDataUri }}" style="width: 58pt; height: 58pt; display: block;" alt="QR Verifikasi Bukti e-Kinerja">
-                        </div>
-                        <div style="color: #ffffff; font-family: Arial, Helvetica, sans-serif; font-size: 6.5pt; font-weight: bold; letter-spacing: 0.3px; padding: 2.5pt 0 1pt 0; line-height: 1;">SCAN HERE</div>
+                @if(!empty($barcodeEvidenceDataUri))
+                    <div style="display: inline-block;">
+                        <img src="{{ $barcodeEvidenceDataUri }}" style="width: 158pt; height: auto; display: block;" alt="Barcode PDF417 Verifikasi Bukti e-Kinerja">
                     </div>
                 @endif
             </td>
