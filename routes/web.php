@@ -323,6 +323,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // KALENDER KERJA
     Route::get('/calendar', [CalendarController::class, 'index'])->name('admin.calendar.index');
     Route::post('/calendar', [CalendarController::class, 'store'])->name('admin.calendar.store');
+    Route::get('/calendar/template', [CalendarController::class, 'downloadTemplate'])->name('admin.calendar.template');
     Route::post('/calendar/import', [CalendarController::class, 'import'])->name('admin.calendar.import');
 
     // SIPEGA-ASSIGN (Manajemen Surat Tugas Pegawai)

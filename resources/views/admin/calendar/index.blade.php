@@ -26,6 +26,30 @@
 
     <div class="py-10 bg-[#f8fafc]">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+
+            @if(session('success'))
+            <div class="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-800 shadow-sm">
+                <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <div class="font-bold text-xs">{{ session('success') }}</div>
+            </div>
+            @endif
+
+            @if(session('error'))
+            <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 text-red-800 shadow-sm">
+                <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <div class="font-bold text-xs">{{ session('error') }}</div>
+            </div>
+            @endif
+
+            @if($errors->any())
+            <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-800 shadow-sm">
+                <ul class="list-disc list-inside text-xs font-bold space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
             
             <!-- Employee Info & Selection Bar -->
             <div class="mb-4 bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -54,6 +78,20 @@
                         <span class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
                         <span>Dinas Luar Bulan Ini: <strong class="text-orange-900">{{ $monthDutyCount }} Hari</strong></span>
                     </div>
+
+                    <!-- Dropdown Pilih Tahun -->
+                    <form method="GET" action="{{ route('admin.calendar.index') }}" class="flex items-center gap-2">
+                        <input type="hidden" name="month" value="{{ $currentMonthIdx }}">
+                        <input type="hidden" name="user_id" value="{{ $targetUser->id }}">
+                        <label for="calendar_year" class="text-[10px] font-black text-gray-500 uppercase tracking-wider hidden sm:inline">Tahun:</label>
+                        <select name="year" id="calendar_year" onchange="this.form.submit()" class="text-xs font-black rounded-xl border-gray-200 py-2 px-3 focus:ring-sipega-navy focus:border-sipega-navy bg-slate-50 text-sipega-navy shadow-sm cursor-pointer">
+                            @foreach($availableYears as $yr)
+                                <option value="{{ $yr }}" {{ (int) $year === (int) $yr ? 'selected' : '' }}>
+                                    {{ $yr }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
 
                     @if($allUsers->count() > 1)
                     <form method="GET" action="{{ route('admin.calendar.index') }}" class="flex items-center gap-2">
@@ -225,6 +263,31 @@
                                 </button>
                             </form>
                         </div>
+
+                        <!-- Form Import Massal Excel / CSV -->
+                        <div class="pt-6 border-t border-white/10 mt-6">
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <h5 class="text-[10px] font-black text-emerald-300 uppercase tracking-[0.25em] italic">Import Massal Excel / CSV</h5>
+                                <a href="{{ route('admin.calendar.template', ['year' => $year]) }}" class="text-[10px] font-bold text-amber-300 hover:text-white underline whitespace-nowrap">
+                                    Unduh Template
+                                </a>
+                            </div>
+                            <p class="text-[10px] text-gray-300 leading-relaxed mb-3">
+                                Kolom wajib: <code class="bg-white/10 px-1 rounded text-white">date</code> (<code class="text-gray-200">YYYY-MM-DD</code>), <code class="bg-white/10 px-1 rounded text-white">type</code> (<code class="text-gray-200">Holiday</code> / <code class="text-gray-200">Shared Leave</code>), <code class="bg-white/10 px-1 rounded text-white">description</code>.
+                                Data tanggal yang sama otomatis diperbarui (anti-duplikat).
+                            </p>
+                            <form action="{{ route('admin.calendar.import') }}" method="POST" enctype="multipart/form-data" class="space-y-3">
+                                @csrf
+                                <input type="file"
+                                       name="excel_file"
+                                       accept=".xlsx,.xls,.csv"
+                                       required
+                                       class="block w-full text-[11px] text-gray-200 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-black file:uppercase file:bg-white/15 file:text-white hover:file:bg-white/25 bg-white/5 border border-white/20 rounded-xl cursor-pointer">
+                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl text-xs uppercase tracking-[0.2em] shadow-lg transition-all hover:-translate-y-0.5 cursor-pointer">
+                                    Import Excel / CSV
+                                </button>
+                            </form>
+                        </div>
                         @else
                         <div class="pt-6 border-t border-white/10 mt-8 text-[11px] text-gray-400 leading-relaxed italic">
                             💡 Surat Tugas yang berstatus Disetujui (Approved) otomatis tampil berwarna orange dan tercatat dalam Rekap Dinas Luar.
@@ -292,7 +355,12 @@
                 if (type === 'Holiday' || type === 'Shared Leave') {
                     dot.className = 'w-5 h-5 rounded-full bg-red-500 shrink-0 mt-1 shadow-lg shadow-red-500/20';
                     title.className = 'text-base font-black uppercase tracking-widest mb-1 italic text-red-400';
-                    title.innerText = 'LIBUR / CUTI';
+                    title.innerText = type === 'Shared Leave' ? 'CUTI BERSAMA' : 'LIBUR NASIONAL';
+                    descEl.innerText = desc;
+                } else if (type === 'Overtime') {
+                    dot.className = 'w-5 h-5 rounded-full bg-amber-400 shrink-0 mt-1 shadow-lg shadow-amber-400/20';
+                    title.className = 'text-base font-black uppercase tracking-widest mb-1 italic text-amber-300';
+                    title.innerText = 'LEMBUR KOLEKTIF';
                     descEl.innerText = desc;
                 } else {
                     dot.className = 'w-5 h-5 rounded-full bg-green-500 shrink-0 mt-1 shadow-lg shadow-green-500/20';
@@ -303,15 +371,21 @@
             }
         }
 
-        // Jalankan seleksi hari ini saat pertama kali halaman dimuat
+        // Jalankan seleksi hari ini (atau tanggal 1 bulan/tahun terpilih) saat halaman dimuat
         document.addEventListener('DOMContentLoaded', function() {
-            const todayStr = '{{ now()->toDateString() }}';
-            const todayEvent = @json($events->firstWhere('date', now()->toDateString()));
-            const isWeekendToday = {{ now()->isWeekend() ? 'true' : 'false' }};
-            const todayDesc = todayEvent ? todayEvent.description : (isWeekendToday ? 'Libur Akhir Pekan' : 'Hari Kerja ASN SIPEGA');
-            const todayType = todayEvent ? todayEvent.type : (isWeekendToday ? 'Holiday' : 'Working Day');
+            @php
+                $isCurrentMonthYear = ((int) $year === (int) now()->year && (int) $currentMonthIdx === (int) now()->month);
+                $initialDateCarbon = $isCurrentMonthYear ? now() : \Carbon\Carbon::create($year, $currentMonthIdx, 1);
+                $initialDateStr = $initialDateCarbon->toDateString();
+                $initialEvent = $events->firstWhere('date', $initialDateStr);
+            @endphp
+            const initialDateStr = @json($initialDateStr);
+            const initialEvent = @json($initialEvent);
+            const isWeekendInitial = {{ $initialDateCarbon->isWeekend() ? 'true' : 'false' }};
+            const initialDesc = initialEvent ? initialEvent.description : (isWeekendInitial ? 'Libur Akhir Pekan' : 'Hari Kerja ASN SIPEGA');
+            const initialType = initialEvent ? initialEvent.type : (isWeekendInitial ? 'Holiday' : 'Working Day');
             
-            showDayDetail(todayStr, todayDesc, todayType);
+            showDayDetail(initialDateStr, initialDesc, initialType);
         });
     </script>
 </x-app-layout>
