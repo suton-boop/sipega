@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cetak QR Rapat - {{ $meeting->title }}</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=1">
+    <link rel="icon" type="image/png" sizes="180x180" href="{{ asset('images/favicon-sipega.png') }}?v=1">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
         

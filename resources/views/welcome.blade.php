@@ -6,6 +6,11 @@
         <title>SIPEGA — Sistem Informasi Performa dan Penugasan | BPMP Kalimantan Timur</title>
         <meta name="description" content="Portal resmi Sistem Informasi Performa dan Penugasan (SIPEGA) Balai Penjaminan Mutu Pendidikan Provinsi Kalimantan Timur, Kementerian Pendidikan Dasar dan Menengah.">
 
+        <!-- Favicon -->
+        <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=1">
+        <link rel="icon" type="image/png" sizes="180x180" href="{{ asset('images/favicon-sipega.png') }}?v=1">
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/favicon-sipega.png') }}?v=1">
+
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">

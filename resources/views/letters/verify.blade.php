@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verifikasi Surat Tugas - SIPEGA BPMP Kaltim</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=1">
+    <link rel="icon" type="image/png" sizes="180x180" href="{{ asset('images/favicon-sipega.png') }}?v=1">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/favicon-sipega.png') }}?v=1">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-slate-100 min-h-screen flex items-center justify-center p-4 sm:p-6 font-sans text-slate-800">
