@@ -53,15 +53,39 @@
                 </div>
             @endif
 
-            <!-- Check-in Section -->
-            <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-blue-600 p-8">
-                <h3 class="text-2xl font-extrabold mb-6 text-sipega-navy">📍 Scan Presensi Rapat</h3>
-                <div class="bg-blue-50 border border-blue-100 rounded-3xl p-6 text-center">
-                    <p class="text-gray-600 mb-6 text-sm font-medium">Buka menu scan di aplikasi SIPEGA Android atau gunakan kamera untuk verifikasi lokasi GPS dan scan QR Rapat yang tampil di layar utama.</p>
-                    <div onclick="startScanner()" class="p-8 border-4 border-dashed border-blue-200 rounded-3xl flex flex-col items-center justify-center bg-white hover:border-sipega-orange hover:bg-orange-50 transition-all cursor-pointer group shadow-inner">
-                        <span class="text-6xl mb-4 group-hover:scale-110 transition-transform">📸</span>
+            <!-- Check-in Section (QR Luring/Hybrid & Redeem Code Daring/Hybrid) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-blue-600 p-8">
+                    <h3 class="text-xl font-extrabold mb-3 text-sipega-navy">📍 Scan Presensi Luring</h3>
+                    <p class="text-gray-600 mb-5 text-xs font-medium leading-relaxed">Gunakan kamera scanner untuk kegiatan mode <b>Luring</b> atau peserta hadir di lokasi pada mode <b>Hybrid</b> (memerlukan GPS aktif).</p>
+                    <div onclick="startScanner()" class="p-6 border-4 border-dashed border-blue-200 rounded-3xl flex flex-col items-center justify-center bg-blue-50/50 hover:border-sipega-orange hover:bg-orange-50 transition-all cursor-pointer group shadow-inner">
+                        <span class="text-5xl mb-3 group-hover:scale-110 transition-transform">📸</span>
                         <p class="text-sipega-navy font-black text-xs uppercase tracking-widest group-hover:text-sipega-orange">Aktifkan Kamera Scanner</p>
                     </div>
+                </div>
+
+                <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-emerald-600 p-8 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-xl font-extrabold mb-3 text-sipega-navy">🔑 Redeem Code Daring</h3>
+                        <p class="text-gray-600 mb-5 text-xs font-medium leading-relaxed">Khusus kegiatan mode <b>Daring</b> dan <b>Hybrid</b>. Masukkan kode yang dibagikan panitia tanpa perlu scan QR atau GPS.</p>
+                    </div>
+                    <form action="{{ route('attendance.redeem-code') }}" method="POST" class="space-y-3">
+                        @csrf
+                        <input
+                            type="text"
+                            name="redeem_code"
+                            id="redeem_code_input"
+                            value="{{ old('redeem_code') }}"
+                            maxlength="16"
+                            autocomplete="off"
+                            required
+                            placeholder="CONTOH: ABCD-EFGH"
+                            class="w-full border-2 border-emerald-200 rounded-2xl p-4 text-center text-lg font-black tracking-[0.2em] uppercase text-sipega-navy bg-emerald-50/40 focus:border-emerald-600 focus:ring-emerald-600"
+                        >
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg transition uppercase tracking-widest text-xs cursor-pointer">
+                            Klaim Kehadiran Daring ✓
+                        </button>
+                    </form>
                 </div>
             </div>
 
@@ -130,9 +154,49 @@
                             <input type="time" name="close_time" class="border-2 border-red-50 rounded-2xl p-4 text-sm font-bold w-full bg-red-50/30">
                         </div>
                     </div>
+                    <!-- Mode Pelaksanaan Kegiatan -->
+                    <div class="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100">
+                        <label class="text-[10px] font-black uppercase text-sipega-navy mb-3 block tracking-widest">📡 Mode Pelaksanaan Kegiatan:</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <label class="relative flex flex-col items-center justify-center p-3.5 border-2 rounded-2xl cursor-pointer transition-all hover:bg-white" id="label_mode_luring">
+                                <input type="radio" name="mode" value="luring" checked class="hidden" onchange="toggleMeetingMode('luring')">
+                                <span class="text-xs font-black uppercase text-gray-500">🏢 Luring</span>
+                                <span class="text-[9px] text-gray-400 font-bold mt-0.5 text-center">QR + GPS</span>
+                            </label>
+                            <label class="relative flex flex-col items-center justify-center p-3.5 border-2 rounded-2xl cursor-pointer transition-all hover:bg-white" id="label_mode_daring">
+                                <input type="radio" name="mode" value="daring" class="hidden" onchange="toggleMeetingMode('daring')">
+                                <span class="text-xs font-black uppercase text-gray-500">💻 Daring</span>
+                                <span class="text-[9px] text-gray-400 font-bold mt-0.5 text-center">Redeem Code</span>
+                            </label>
+                            <label class="relative flex flex-col items-center justify-center p-3.5 border-2 rounded-2xl cursor-pointer transition-all hover:bg-white" id="label_mode_hybrid">
+                                <input type="radio" name="mode" value="hybrid" class="hidden" onchange="toggleMeetingMode('hybrid')">
+                                <span class="text-xs font-black uppercase text-gray-500">🔀 Hybrid</span>
+                                <span class="text-[9px] text-gray-400 font-bold mt-0.5 text-center">QR + Redeem Code</span>
+                            </label>
+                        </div>
+
+                        <div id="create_online_fields" class="hidden mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
+                            <div class="md:col-span-2 space-y-1">
+                                <label class="text-[9px] font-black uppercase text-emerald-800">Link Meeting (Zoom / GMeet - Opsional)</label>
+                                <input type="url" name="meeting_link" placeholder="https://zoom.us/j/... atau https://meet.google.com/..." class="border-2 border-emerald-100 rounded-2xl p-3.5 text-xs font-bold w-full bg-white focus:border-emerald-500">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[9px] font-black uppercase text-emerald-800">Masa Aktif Redeem Code</label>
+                                <select name="redeem_ttl_minutes" class="border-2 border-emerald-100 rounded-2xl p-3.5 text-xs font-bold w-full bg-white focus:border-emerald-500">
+                                    <option value="0">Ikuti Jam Buka/Tutup</option>
+                                    <option value="15">15 Menit</option>
+                                    <option value="30">30 Menit</option>
+                                    <option value="60">60 Menit</option>
+                                    <option value="120">2 Jam</option>
+                                </select>
+                            </div>
+                            <p class="md:col-span-3 text-[10px] font-bold text-emerald-700">✓ Redeem Code unik akan dibuat otomatis saat kegiatan disimpan (hanya untuk mode Daring &amp; Hybrid).</p>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="space-y-1">
-                            <label class="text-[9px] font-black uppercase text-gray-400">Tempat Rapat</label>
+                        <div class="space-y-1" id="create_location_wrapper">
+                            <label class="text-[9px] font-black uppercase text-gray-400">Tempat Rapat <span id="create_location_hint" class="text-emerald-600 hidden">(Opsional untuk Daring)</span></label>
                             <select name="location_name" id="location_select" required class="border-2 border-gray-100 rounded-2xl p-4 text-sm font-bold w-full bg-white" onchange="syncCoordinates(this, 'lat_input', 'lng_input')">
                                 <option value="">-- Pilih Tempat Kegiatan --</option>
                                 @foreach($locations as $loc)
@@ -145,7 +209,7 @@
                             <input type="text" name="agenda" placeholder="Agenda Rapat..." required class="border-2 border-gray-100 rounded-2xl p-4 text-sm font-bold w-full">
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="create_gps_wrapper">
                         <input type="text" name="lat" id="lat_input" placeholder="Lat" class="border-2 border-gray-100 rounded-2xl p-4 text-[10px] font-bold w-full bg-gray-50" readonly title="Koordinat otomatis dari Lokasi">
                         <input type="text" name="lng" id="lng_input" placeholder="Lng" class="border-2 border-gray-100 rounded-2xl p-4 text-[10px] font-bold w-full bg-gray-50" readonly title="Koordinat otomatis dari Lokasi">
                         <div class="relative">
@@ -173,7 +237,24 @@
                                 <div class="flex flex-wrap gap-2 mt-1">
                                     <span class="text-[9px] bg-sipega-navy/5 text-sipega-navy px-2 py-0.5 rounded-md font-bold uppercase tracking-wider">📅 {{ \Carbon\Carbon::parse($meeting->date)->format('d/m/Y') }}</span>
                                     <span class="text-[9px] bg-sipega-navy/5 text-sipega-navy px-2 py-0.5 rounded-md font-bold uppercase">🕒 {{ $meeting->start_time }} WITA</span>
+                                    @php
+                                        $meetingMode = strtolower((string) ($meeting->mode ?? 'luring'));
+                                        $modeBadgeClass = match($meetingMode) {
+                                            'daring' => 'bg-emerald-100 text-emerald-700',
+                                            'hybrid' => 'bg-purple-100 text-purple-700',
+                                            default => 'bg-slate-200 text-slate-700',
+                                        };
+                                        $modeBadgeText = match($meetingMode) {
+                                            'daring' => '💻 DARING',
+                                            'hybrid' => '🔀 HYBRID',
+                                            default => '🏢 LURING',
+                                        };
+                                    @endphp
+                                    <span class="text-[9px] {{ $modeBadgeClass }} px-2 py-0.5 rounded-md font-black uppercase">{{ $modeBadgeText }}</span>
                                     <span class="text-[9px] bg-orange-100 text-sipega-orange px-2 py-0.5 rounded-md font-black uppercase">📍 {{ $meeting->location_name ?? 'Lokasi Belum Diatur' }}</span>
+                                    @if($meeting->meeting_link && $meeting->supportsRedeemCode())
+                                        <a href="{{ $meeting->meeting_link }}" target="_blank" rel="noopener" class="text-[9px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md font-black uppercase hover:bg-blue-200 transition">🔗 Link Meeting</a>
+                                    @endif
                                     @if($meeting->open_time)
                                         <span class="text-[9px] bg-green-100 text-green-700 px-2 py-0.5 rounded-md font-black uppercase">OPEN: {{ $meeting->open_time }}</span>
                                     @endif
@@ -219,6 +300,48 @@
                             <p class="text-[10px] font-black text-sipega-orange uppercase tracking-widest mb-1">Agenda & Keputusan:</p>
                             <p class="text-sm text-gray-600 font-bold leading-relaxed">{{ $meeting->agenda }}</p>
                         </div>
+
+                        @if($isCommittee && $meeting->supportsRedeemCode())
+                            @php
+                                $formattedCode = $meeting->formattedRedeemCode();
+                                $codeExpired = $meeting->redeem_expires_at && now('Asia/Makassar')->greaterThan($meeting->redeem_expires_at);
+                            @endphp
+                            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-[9px] font-black text-emerald-700 uppercase tracking-widest">🔑 Redeem Code Presensi ({{ $meeting->modeLabel() }})</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                                        <span class="text-lg font-black tracking-[0.2em] text-sipega-navy bg-white border border-emerald-200 px-3 py-1 rounded-xl select-all" id="redeemDisplay_{{ $meeting->id }}">
+                                            {{ $formattedCode ?: 'BELUM TERBIT' }}
+                                        </span>
+                                        @if($formattedCode)
+                                            <button type="button" onclick="copyRedeemCode('{{ $formattedCode }}', this)" class="px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-xl text-[10px] font-black uppercase transition cursor-pointer">
+                                                Salin
+                                            </button>
+                                        @endif
+                                    </div>
+                                    <p class="text-[10px] mt-1 font-bold {{ $codeExpired ? 'text-rose-600' : 'text-emerald-700' }}">
+                                        @if($meeting->redeem_expires_at)
+                                            {{ $codeExpired ? '⚠ Kedaluwarsa pada ' : '⏳ Berlaku hingga ' }}{{ $meeting->redeem_expires_at->timezone('Asia/Makassar')->format('d/m/Y H:i') }} WITA
+                                        @else
+                                            🕒 Berlaku mengikuti jam buka/tutup rapat
+                                        @endif
+                                    </p>
+                                </div>
+                                <form action="{{ route('admin.meetings.redeem-code.rotate', $meeting->id) }}" method="POST" class="flex flex-wrap items-center gap-2 shrink-0">
+                                    @csrf
+                                    <select name="ttl_minutes" class="border border-emerald-200 rounded-xl px-2.5 py-2 text-[10px] font-bold bg-white text-gray-700">
+                                        <option value="0">Ikuti Jam Rapat</option>
+                                        <option value="15">15 Menit</option>
+                                        <option value="30">30 Menit</option>
+                                        <option value="60">60 Menit</option>
+                                        <option value="120">2 Jam</option>
+                                    </select>
+                                    <button type="submit" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow cursor-pointer">
+                                        ↻ Ganti Kode
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
 
                         <!-- Panitia & Pimpinan: Daftar Peserta Undangan yang Belum Scan / Tidak Hadir -->
                         @if($isCommittee && isset($meetingSummaries[$meeting->id]))
@@ -521,6 +644,20 @@
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-1">
+                        <label class="text-[9px] font-black uppercase text-gray-400">Mode Kegiatan</label>
+                        <select name="mode" id="edit_mode" class="border-2 border-gray-100 rounded-2xl p-4 text-sm font-bold w-full bg-white focus:border-sipega-navy" onchange="toggleEditMeetingMode(this.value)">
+                            <option value="luring">🏢 Luring (QR + GPS)</option>
+                            <option value="daring">💻 Daring (Redeem Code)</option>
+                            <option value="hybrid">🔀 Hybrid (QR + Redeem Code)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1" id="edit_meeting_link_wrapper">
+                        <label class="text-[9px] font-black uppercase text-emerald-700">Link Meeting (Opsional)</label>
+                        <input type="url" name="meeting_link" id="edit_meeting_link" placeholder="https://zoom.us/j/..." class="border-2 border-emerald-100 rounded-2xl p-4 text-xs font-bold w-full bg-emerald-50/30 focus:border-emerald-600">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="space-y-1">
                         <label class="text-[9px] font-black uppercase text-gray-400">Tempat Kegiatan</label>
                         <select name="location_name" id="edit_location_select" required class="border-2 border-gray-100 rounded-2xl p-4 text-sm font-bold w-full bg-white transition-all focus:border-sipega-navy" onchange="syncCoordinates(this, 'edit_lat', 'edit_lng')">
                             <option value="">-- Pilih Tempat --</option>
@@ -534,7 +671,7 @@
                         <input type="text" name="agenda" id="edit_agenda" required class="border-2 border-gray-100 rounded-2xl p-4 text-sm font-bold w-full">
                     </div>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="edit_gps_wrapper">
                     <input type="text" name="lat" id="edit_lat" placeholder="Computed Lat" class="border-2 border-gray-100 rounded-2xl p-4 text-[10px] font-bold w-full bg-gray-50" readonly>
                     <input type="text" name="lng" id="edit_lng" placeholder="Computed Lng" class="border-2 border-gray-100 rounded-2xl p-4 text-[10px] font-bold w-full bg-gray-50" readonly>
                     <div class="relative">
@@ -766,11 +903,15 @@
             document.getElementById('edit_start_time').value = meeting.start_time;
             document.getElementById('edit_open_time').value = meeting.open_time || '';
             document.getElementById('edit_close_time').value = meeting.close_time || '';
+            const meetingMode = (meeting.mode || 'luring').toLowerCase();
+            document.getElementById('edit_mode').value = meetingMode;
+            document.getElementById('edit_meeting_link').value = meeting.meeting_link || '';
             document.getElementById('edit_agenda').value = meeting.agenda;
-            document.getElementById('edit_location_select').value = meeting.location_name;
+            document.getElementById('edit_location_select').value = meeting.location_name || '';
             document.getElementById('edit_lat').value = meeting.gps_lat || '';
             document.getElementById('edit_lng').value = meeting.gps_lng || '';
             document.getElementById('edit_radius').value = meeting.geofence_radius || 100;
+            toggleEditMeetingMode(meetingMode);
             
             document.getElementById('editMeetingModal').classList.remove('hidden');
             console.log('SIPEGA: Modal Edit berhasil ditampilkan.');
@@ -807,22 +948,99 @@
             }
         }
 
+        function toggleMeetingMode(mode) {
+            const modes = ['luring', 'daring', 'hybrid'];
+            modes.forEach(m => {
+                const lbl = document.getElementById('label_mode_' + m);
+                if (!lbl) return;
+                const active = m === mode;
+                lbl.classList.toggle('border-sipega-orange', active && m === 'luring');
+                lbl.classList.toggle('bg-orange-50/30', active && m === 'luring');
+                lbl.classList.toggle('border-emerald-500', active && m === 'daring');
+                lbl.classList.toggle('bg-emerald-50/40', active && m === 'daring');
+                lbl.classList.toggle('border-purple-500', active && m === 'hybrid');
+                lbl.classList.toggle('bg-purple-50/40', active && m === 'hybrid');
+                const titleSpan = lbl.querySelector('span');
+                if (titleSpan) {
+                    titleSpan.classList.toggle('text-sipega-navy', active);
+                    titleSpan.classList.toggle('text-gray-500', !active);
+                }
+            });
+
+            const onlineFields = document.getElementById('create_online_fields');
+            const gpsWrapper = document.getElementById('create_gps_wrapper');
+            const locSelect = document.getElementById('location_select');
+            const locHint = document.getElementById('create_location_hint');
+
+            if (onlineFields) {
+                onlineFields.classList.toggle('hidden', mode === 'luring');
+            }
+            if (gpsWrapper) {
+                gpsWrapper.classList.toggle('hidden', mode === 'daring');
+            }
+            if (locSelect) {
+                locSelect.required = (mode !== 'daring');
+            }
+            if (locHint) {
+                locHint.classList.toggle('hidden', mode !== 'daring');
+            }
+        }
+
+        function toggleEditMeetingMode(mode) {
+            const linkWrapper = document.getElementById('edit_meeting_link_wrapper');
+            const gpsWrapper = document.getElementById('edit_gps_wrapper');
+            const locSelect = document.getElementById('edit_location_select');
+
+            if (linkWrapper) {
+                linkWrapper.classList.toggle('hidden', mode === 'luring');
+            }
+            if (gpsWrapper) {
+                gpsWrapper.classList.toggle('hidden', mode === 'daring');
+            }
+            if (locSelect) {
+                locSelect.required = (mode !== 'daring');
+            }
+        }
+
+        function copyRedeemCode(code, btn) {
+            if (!code) return;
+            const done = () => {
+                if (!btn) return;
+                const orig = btn.innerText;
+                btn.innerText = 'Tersalin ✓';
+                setTimeout(() => { btn.innerText = orig; }, 2000);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(done).catch(() => {
+                    prompt('Salin Redeem Code ini:', code);
+                });
+            } else {
+                prompt('Salin Redeem Code ini:', code);
+            }
+        }
+
         // Initialize display
         document.addEventListener('DOMContentLoaded', () => {
             toggleUserSelection('All');
+            toggleMeetingMode('luring');
 
             // --- AUTO START SCANNER FOR MOBILE ---
             const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
             const mobileBadge = document.getElementById('mobileScannerBadge');
+            const hasFlash = @json(session()->has('success') || session()->has('error') || $errors->any());
 
             if (isMobile) {
                 if (mobileBadge) mobileBadge.classList.remove('hidden');
                 
-                // Menunggu interaksi pertama atau sedikit delay untuk memastikan DOM & Geolocation siap
-                setTimeout(() => {
-                    console.log("SIPEGA: Mobile detected, launching auto-scanner...");
-                    startScanner();
-                }, 1500); 
+                if (!hasFlash) {
+                    // Jangan ganggu pengguna jika sedang mengetik redeem code
+                    setTimeout(() => {
+                        const activeEl = document.activeElement;
+                        if (activeEl && activeEl.id === 'redeem_code_input') return;
+                        console.log("SIPEGA: Mobile detected, launching auto-scanner...");
+                        startScanner();
+                    }, 1500);
+                }
             }
         });
 

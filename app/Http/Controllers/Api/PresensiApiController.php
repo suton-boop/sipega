@@ -101,7 +101,11 @@ class PresensiApiController extends Controller
                 'start_time' => $m->start_time,
                 'open_time' => $m->open_time,
                 'close_time' => $m->close_time,
+                'mode' => $m->mode ?? 'luring',
+                'supports_redeem_code' => $m->supportsRedeemCode(),
+                'redeem_expires_at' => $m->redeem_expires_at?->toIso8601String(),
                 'location_name' => $m->location_name,
+                'meeting_link' => $m->meeting_link,
                 'gps_lat' => $m->gps_lat,
                 'gps_lng' => $m->gps_lng,
                 'geofence_radius' => $m->geofence_radius,
@@ -115,6 +119,11 @@ class PresensiApiController extends Controller
     public function checkInMeeting(Request $request)
     {
         return app(MeetingController::class)->checkIn($request);
+    }
+
+    public function redeemMeetingCode(Request $request)
+    {
+        return app(MeetingController::class)->redeemCode($request);
     }
 
     public function summary(Request $request)

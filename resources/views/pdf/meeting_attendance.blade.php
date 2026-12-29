@@ -102,6 +102,8 @@
             Tanggal: {{ \Carbon\Carbon::parse($meeting->date)->translatedFormat('l, d F Y') }} 
             &nbsp;|&nbsp; 
             Pukul: {{ $meeting->start_time }} WITA
+            &nbsp;|&nbsp;
+            Mode: {{ method_exists($meeting, 'modeLabel') ? $meeting->modeLabel() : ucfirst($meeting->mode ?? 'luring') }}
             @if($meeting->location_name)
                 &nbsp;|&nbsp; 
                 Tempat: {{ $meeting->location_name }}
@@ -157,6 +159,9 @@
                         </td>
                         <td style="text-align: center; font-weight: bold; color: {{ $statusColor }};">
                             {{ $row->status === 'Undangan' ? 'Belum Hadir' : $row->status }}
+                            @if($row->has_scanned && !empty($row->attendance_mode))
+                                <div style="font-size: 7pt; color: #374151; font-weight: normal;">({{ $row->attendance_mode === 'daring' ? 'Daring' : 'Luring' }})</div>
+                            @endif
                             @if($row->approval_status === 'pending' && $row->proposed_status)
                                 <div style="font-size: 7pt; color: #b45309; font-weight: normal;">(Usulan: {{ $row->proposed_status }})</div>
                             @endif
@@ -177,7 +182,10 @@
                     <td>{{ $log->user->nip ?? '-' }}</td>
                     <td>{{ $log->user->position ?: ($log->user->role ?? '-') }}</td>
                     <td style="text-align: center;">{{ \Carbon\Carbon::parse($log->check_in_time)->format('H:i:s') }} WITA</td>
-                    <td style="text-align: center; font-weight: bold; color: #15803d;">Hadir</td>
+                    <td style="text-align: center; font-weight: bold; color: #15803d;">
+                        Hadir
+                        <div style="font-size: 7pt; color: #374151; font-weight: normal;">({{ ($log->attendance_mode ?? 'luring') === 'daring' ? 'Daring' : 'Luring' }})</div>
+                    </td>
                     <td>-</td>
                 </tr>
                 @empty

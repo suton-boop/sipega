@@ -230,6 +230,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // SISTEM PRESENSI (Antarmuka Rapat & Kedisiplinan)
     Route::get('/attendance', [MeetingController::class, 'index'])->name('attendance.index');
     Route::post('/attendance/check-in', [MeetingController::class, 'checkIn'])->name('attendance.check-in');
+    Route::post('/attendance/redeem-code', [MeetingController::class, 'redeemCode'])->name('attendance.redeem-code');
     Route::get('/presensi/harian', [AttendanceController::class, 'daily'])->name('attendance.daily');
     Route::get('/presensi/log', [AttendanceController::class, 'log'])->name('attendance.log');
     Route::get('/presensi/rekapitulasi', [AttendanceController::class, 'summary'])->name('attendance.summary');
@@ -255,6 +256,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Custom Meeting Routes (Sync with View Names)
         Route::get('/meetings/{id}/qr', [MeetingController::class, 'showQr'])->name('meetings.qr');
         Route::get('/meetings/{id}/print-qr', [MeetingController::class, 'printQr'])->name('meetings.print-qr');
+        Route::post('/meetings/{id}/redeem-code/rotate', [MeetingController::class, 'rotateRedeemCode'])->name('meetings.redeem-code.rotate');
         Route::post('/meetings/{id}/minutes', [MeetingController::class, 'updateMinutes'])->name('meetings.minutes');
         Route::post('/meetings/{id}/participants/submit-status', [MeetingController::class, 'submitParticipantStatuses'])->name('meetings.participants.submit');
         Route::post('/meetings/{id}/participants/approve', [MeetingController::class, 'approveParticipantStatuses'])->name('meetings.participants.approve');

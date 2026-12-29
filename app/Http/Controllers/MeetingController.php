@@ -7,6 +7,7 @@ use App\Models\Meeting;
 use App\Models\MeetingLog;
 use App\Models\MeetingParticipant;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Illuminate\Support\Facades\RateLimiter;
 use Carbon\Carbon;
 
 class MeetingController extends Controller
@@ -113,6 +114,7 @@ class MeetingController extends Controller
                 'user_id' => $userId,
                 'user' => $invitedUser,
                 'log' => $log,
+                'attendance_mode' => $log ? ($log->attendance_mode ?? 'luring') : null,
                 'participant' => $participant,
                 'has_scanned' => $hasScanned,
                 'status' => $status,
@@ -325,6 +327,9 @@ class MeetingController extends Controller
     {
         $meeting = Meeting::findOrFail($id);
         $meeting->current_qr_token = \Str::random(32);
+        if ($meeting->supportsRedeemCode() && !$meeting->redeem_code) {
+            $meeting->redeem_code = Meeting::generateUniqueRedeemCode();
+        }
         $meeting->save();
 
         $qrData = json_encode([
@@ -337,6 +342,220 @@ class MeetingController extends Controller
 
         $qrCode = QrCode::size(400)->color(0, 51, 102)->format('svg')->generate($qrData);
         return view('admin.meetings.qr', compact('meeting', 'qrCode'));
+    }
+
+    /**
+     * Terbitkan ulang / rotate Redeem Code untuk rapat mode daring & hybrid.
+     */
+    public function rotateRedeemCode(Request $request, $id)
+    {
+        $user = auth()->user();
+        if (!in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator'])) {
+            abort(403, 'Hanya panitia/operator yang dapat menerbitkan ulang redeem code.');
+        }
+
+        $meeting = Meeting::findOrFail($id);
+        if (!$meeting->supportsRedeemCode()) {
+            $msg = 'Redeem code hanya tersedia untuk kegiatan mode Daring atau Hybrid.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        $request->validate([
+            'ttl_minutes' => 'nullable|integer|min:0|max:1440',
+        ]);
+
+        $ttl = (int) $request->input('ttl_minutes', 0);
+        $meeting->redeem_code = Meeting::generateUniqueRedeemCode();
+        $meeting->redeem_expires_at = $ttl > 0 ? now('Asia/Makassar')->addMinutes($ttl) : null;
+        $meeting->save();
+
+        $formatted = $meeting->formattedRedeemCode();
+        $expiryText = $meeting->redeem_expires_at
+            ? ' (berlaku hingga ' . $meeting->redeem_expires_at->timezone('Asia/Makassar')->format('H:i') . ' WITA)'
+            : ' (mengikuti jam buka/tutup rapat)';
+        $msg = "Redeem code baru berhasil diterbitkan: {$formatted}{$expiryText}.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'redeem_code' => $meeting->redeem_code,
+                'formatted_code' => $formatted,
+                'redeem_expires_at' => $meeting->redeem_expires_at?->toIso8601String(),
+            ]);
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * Klaim presensi kegiatan daring/hybrid menggunakan Redeem Code (tanpa geofence GPS).
+     */
+    public function redeemCode(Request $request)
+    {
+        $user = auth()->user();
+        $rateKey = 'meeting-redeem:' . $user->id;
+
+        if (RateLimiter::tooManyAttempts($rateKey, 10)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $msg = "Terlalu banyak percobaan redeem code. Silakan coba lagi dalam {$seconds} detik.";
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 429)
+                : back()->with('error', $msg);
+        }
+
+        $validated = $request->validate([
+            'redeem_code' => 'required|string|max:32',
+        ]);
+
+        $normalized = Meeting::normalizeRedeemCode($validated['redeem_code']);
+        if ($normalized === '') {
+            RateLimiter::hit($rateKey, 60);
+            $msg = 'Format redeem code tidak valid.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        // Redeem code HANYA berlaku untuk mode daring dan hybrid
+        $meeting = Meeting::where('redeem_code', $normalized)
+            ->whereIn('mode', [Meeting::MODE_DARING, Meeting::MODE_HYBRID])
+            ->first();
+
+        if (!$meeting) {
+            RateLimiter::hit($rateKey, 60);
+            $msg = 'Redeem code tidak ditemukan atau hanya berlaku untuk kegiatan mode Daring/Hybrid.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        if ($meeting->is_active === false) {
+            $msg = 'Kegiatan ini sudah tidak aktif.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 403)
+                : back()->with('error', $msg);
+        }
+
+        // Jika undangan terbatas, pastikan user termasuk daftar peserta
+        if (strtolower((string) $meeting->target_type) === 'specific') {
+            $isInvited = MeetingParticipant::where('meeting_id', $meeting->id)
+                ->where('user_id', $user->id)
+                ->exists();
+            if (!$isInvited) {
+                $msg = 'Anda tidak termasuk dalam daftar undangan untuk kegiatan ini.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'message' => $msg], 403)
+                    : back()->with('error', $msg);
+            }
+        }
+
+        $nowDt = now('Asia/Makassar');
+        if ($timeError = $this->resolveMeetingTimeWindowError($meeting, $nowDt)) {
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $timeError], 403)
+                : back()->with('error', $timeError);
+        }
+
+        if ($meeting->redeem_expires_at && $nowDt->greaterThan($meeting->redeem_expires_at)) {
+            $msg = 'Redeem code sudah kedaluwarsa. Hubungi panitia untuk kode terbaru.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 403)
+                : back()->with('error', $msg);
+        }
+
+        $existingLog = MeetingLog::where('meeting_id', $meeting->id)
+            ->where('user_id', $user->id)
+            ->where(fn ($q) => $q->where('is_valid', true)->orWhereNull('is_valid'))
+            ->first();
+
+        if ($existingLog) {
+            RateLimiter::clear($rateKey);
+            $modeText = ($existingLog->attendance_mode ?? 'luring') === 'daring' ? 'Daring' : 'Luring';
+            $msg = "Anda sudah tercatat hadir ({$modeText}) pada kegiatan \"{$meeting->title}\".";
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 409)
+                : back()->with('error', $msg);
+        }
+
+        RateLimiter::clear($rateKey);
+
+        [$disciplineScore, $diffMinutes] = $this->calculateDisciplineScore($meeting, $nowDt);
+
+        MeetingLog::updateOrCreate(
+            ['meeting_id' => $meeting->id, 'user_id' => $user->id],
+            [
+                'check_in_time' => $nowDt,
+                'check_in_lat' => null,
+                'check_in_lng' => null,
+                'is_valid' => true,
+                'attendance_mode' => Meeting::MODE_DARING,
+                'redeem_code_used' => $meeting->redeem_code,
+            ]
+        );
+
+        MeetingParticipant::updateOrCreate(
+            ['meeting_id' => $meeting->id, 'user_id' => $user->id],
+            [
+                'status' => 'Hadir',
+                'proposed_status' => null,
+                'approval_status' => 'none',
+                'discipline_score' => $disciplineScore,
+                'remark' => $diffMinutes > 0
+                    ? "Daring - Terlambat {$diffMinutes} Menit"
+                    : "Daring - Tepat Waktu",
+            ]
+        );
+
+        $msg = "Presensi daring berhasil untuk \"{$meeting->title}\". Skor Disiplin: {$disciplineScore}.";
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'meeting_id' => $meeting->id,
+                'meeting_title' => $meeting->title,
+                'attendance_mode' => Meeting::MODE_DARING,
+                'discipline_score' => $disciplineScore,
+            ]);
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    private function resolveMeetingTimeWindowError(Meeting $meeting, Carbon $nowDt): ?string
+    {
+        $nowTime = $nowDt->format('H:i:s');
+        if ($meeting->open_time) {
+            $openTime = strlen(trim((string) $meeting->open_time)) === 5
+                ? trim((string) $meeting->open_time) . ':00'
+                : trim((string) $meeting->open_time);
+            if ($nowTime < $openTime) {
+                return "Presensi SIPEGA belum dibuka (buka pukul {$openTime} WITA).";
+            }
+        }
+        if ($meeting->close_time) {
+            $closeTime = strlen(trim((string) $meeting->close_time)) === 5
+                ? trim((string) $meeting->close_time) . ':00'
+                : trim((string) $meeting->close_time);
+            if ($nowTime > $closeTime) {
+                return "Presensi SIPEGA sudah ditutup (tutup pukul {$closeTime} WITA).";
+            }
+        }
+
+        return null;
+    }
+
+    private function calculateDisciplineScore(Meeting $meeting, Carbon $checkInTime): array
+    {
+        $meetingDateStr = Carbon::parse($meeting->date)->format('Y-m-d');
+        $meetingStartStr = $meeting->start_time ? trim((string) $meeting->start_time) : '00:00:00';
+        $startTime = Carbon::parse($meetingDateStr . ' ' . $meetingStartStr, 'Asia/Makassar');
+        $diffMinutes = (int) round($startTime->diffInMinutes($checkInTime, false));
+        $disciplineScore = $diffMinutes > 0 ? max(0, 100 - $diffMinutes) : 100;
+
+        return [$disciplineScore, $diffMinutes];
     }
 
     /**
@@ -362,25 +581,18 @@ class MeetingController extends Controller
         if (!$user->device_id) $user->update(['device_id' => $request->device_id]);
 
         $meeting = Meeting::findOrFail($request->meeting_id);
-        
+
+        if (strtolower((string) $meeting->mode) === Meeting::MODE_DARING) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kegiatan ini menggunakan mode Daring. Silakan presensi menggunakan Redeem Code.',
+            ], 403);
+        }
+
         // Validasi Jam Buka/Tutup (selalu menggunakan zona waktu WITA / Asia/Makassar)
         $nowDt = now('Asia/Makassar');
-        $nowTime = $nowDt->format('H:i:s');
-        if ($meeting->open_time) {
-            $openTime = strlen(trim((string) $meeting->open_time)) === 5
-                ? trim((string) $meeting->open_time) . ':00'
-                : trim((string) $meeting->open_time);
-            if ($nowTime < $openTime) {
-                return response()->json(['success' => false, 'message' => "Presensi SIPEGA belum dibuka (buka pukul {$openTime} WITA)."], 403);
-            }
-        }
-        if ($meeting->close_time) {
-            $closeTime = strlen(trim((string) $meeting->close_time)) === 5
-                ? trim((string) $meeting->close_time) . ':00'
-                : trim((string) $meeting->close_time);
-            if ($nowTime > $closeTime) {
-                return response()->json(['success' => false, 'message' => "Presensi SIPEGA sudah ditutup (tutup pukul {$closeTime} WITA)."], 403);
-            }
+        if ($timeError = $this->resolveMeetingTimeWindowError($meeting, $nowDt)) {
+            return response()->json(['success' => false, 'message' => $timeError], 403);
         }
 
         if (!$meeting->current_qr_token || !hash_equals((string) $meeting->current_qr_token, (string) $request->token)) {
@@ -410,17 +622,8 @@ class MeetingController extends Controller
         }
 
         // --- LOGIKA KEDISIPLINAN RAPAT SIPEGA ---
-        $meetingDateStr = Carbon::parse($meeting->date)->format('Y-m-d');
-        $meetingStartStr = $meeting->start_time ? trim((string) $meeting->start_time) : '00:00:00';
-        $startTime = Carbon::parse($meetingDateStr . ' ' . $meetingStartStr, 'Asia/Makassar');
         $checkInTime = $nowDt;
-        $diffMinutes = (int) round($startTime->diffInMinutes($checkInTime, false)); // Positif jika terlambat
-
-        // Jika datang sebelum rapat, skor 100. Jika telat, potong skor.
-        $disciplineScore = 100;
-        if ($diffMinutes > 0) {
-            $disciplineScore = max(0, 100 - $diffMinutes); // Potong 1 poin per menit telat
-        }
+        [$disciplineScore, $diffMinutes] = $this->calculateDisciplineScore($meeting, $checkInTime);
 
         // 3. Simpan Log & Update Status Peserta
         MeetingLog::updateOrCreate(
@@ -429,7 +632,9 @@ class MeetingController extends Controller
                 'check_in_time' => $checkInTime,
                 'check_in_lat' => (float) $request->lat,
                 'check_in_lng' => (float) $request->lng,
-                'is_valid' => true
+                'is_valid' => true,
+                'attendance_mode' => Meeting::MODE_LURING,
+                'redeem_code_used' => null,
             ]
         );
 
@@ -501,32 +706,52 @@ class MeetingController extends Controller
             'title' => 'required|string|max:255',
             'date' => 'required|date',
             'start_time' => 'required',
-            'location_name' => 'required',
+            'mode' => 'nullable|in:luring,daring,hybrid',
+            'location_name' => 'required_unless:mode,daring|nullable|string|max:255',
+            'meeting_link' => 'nullable|url|max:500',
+            'redeem_ttl_minutes' => 'nullable|integer|min:0|max:1440',
             'target_type' => 'required|in:All,Specific'
         ]);
 
-        $gpsLat = $this->normalizeCoordinate($request->input('gps_lat', $request->input('lat')), -90, 90);
-        $gpsLng = $this->normalizeCoordinate($request->input('gps_lng', $request->input('lng')), -180, 180);
-        if (($gpsLat === null || $gpsLng === null) && $request->filled('location_name')) {
-            $loc = \App\Models\Location::where('name', $request->location_name)->first();
-            if ($loc) {
-                $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
-                $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+        $mode = strtolower((string) ($request->input('mode') ?: Meeting::MODE_LURING));
+        $locationName = trim((string) $request->input('location_name', ''));
+        if ($mode === Meeting::MODE_DARING && $locationName === '') {
+            $locationName = 'Daring (Online)';
+        }
+
+        $gpsLat = null;
+        $gpsLng = null;
+        if ($mode !== Meeting::MODE_DARING) {
+            $gpsLat = $this->normalizeCoordinate($request->input('gps_lat', $request->input('lat')), -90, 90);
+            $gpsLng = $this->normalizeCoordinate($request->input('gps_lng', $request->input('lng')), -180, 180);
+            if (($gpsLat === null || $gpsLng === null) && $locationName !== '') {
+                $loc = \App\Models\Location::where('name', $locationName)->first();
+                if ($loc) {
+                    $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
+                    $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+                }
             }
         }
+
+        $supportsRedeem = in_array($mode, [Meeting::MODE_DARING, Meeting::MODE_HYBRID], true);
+        $ttl = (int) $request->input('redeem_ttl_minutes', 0);
 
         $meeting = Meeting::create([
             'title' => $request->title,
             'target_type' => $request->target_type,
+            'mode' => $mode,
             'date' => $request->date,
             'start_time' => $request->start_time,
-            'location_name' => $request->location_name,
+            'location_name' => $locationName,
+            'meeting_link' => $supportsRedeem ? ($request->input('meeting_link') ?: null) : null,
             'agenda' => $request->agenda,
             'gps_lat' => $gpsLat,
             'gps_lng' => $gpsLng,
             'open_time' => $request->open_time,
             'close_time' => $request->close_time,
             'geofence_radius' => $request->geofence_radius ?: 100,
+            'redeem_code' => $supportsRedeem ? Meeting::generateUniqueRedeemCode() : null,
+            'redeem_expires_at' => ($supportsRedeem && $ttl > 0) ? now('Asia/Makassar')->addMinutes($ttl) : null,
             'created_by' => auth()->id()
         ]);
 
@@ -548,7 +773,12 @@ class MeetingController extends Controller
             (new \App\Services\NotificationService())->notifyMeetingInvitation($meeting, $invitedIds);
         } catch (\Throwable $e) {}
 
-        return back()->with('success', 'Kegiatan SIPEGA berhasil didaftarkan dengan target: ' . ($request->target_type === 'All' ? 'Seluruh Pegawai' : 'Undangan Terbatas'));
+        $msg = 'Kegiatan SIPEGA (' . $meeting->modeLabel() . ') berhasil didaftarkan dengan target: ' . ($request->target_type === 'All' ? 'Seluruh Pegawai' : 'Undangan Terbatas');
+        if ($meeting->redeem_code) {
+            $msg .= ' • Redeem Code: ' . $meeting->formattedRedeemCode();
+        }
+
+        return back()->with('success', $msg);
     }
 
     /**
@@ -577,6 +807,11 @@ class MeetingController extends Controller
     {
         $meeting = Meeting::findOrFail($id);
 
+        $request->validate([
+            'mode' => 'nullable|in:luring,daring,hybrid',
+            'meeting_link' => 'nullable|url|max:500',
+        ]);
+
         $data = $request->only([
             'title',
             'date',
@@ -584,32 +819,56 @@ class MeetingController extends Controller
             'open_time',
             'close_time',
             'location_name',
+            'meeting_link',
             'agenda',
             'geofence_radius',
             'target_type',
             'is_active',
         ]);
 
-        // Form edit mengirim 'lat'/'lng' sedangkan kolom database adalah 'gps_lat'/'gps_lng'
-        $rawLat = $request->input('gps_lat', $request->input('lat'));
-        $rawLng = $request->input('gps_lng', $request->input('lng'));
-        $gpsLat = $this->normalizeCoordinate($rawLat, -90, 90);
-        $gpsLng = $this->normalizeCoordinate($rawLng, -180, 180);
+        $newMode = strtolower((string) ($request->input('mode') ?: ($meeting->mode ?: Meeting::MODE_LURING)));
+        $data['mode'] = $newMode;
 
-        if (($gpsLat === null || $gpsLng === null) && $request->filled('location_name')) {
-            $loc = \App\Models\Location::where('name', $request->location_name)->first();
-            if ($loc) {
-                $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
-                $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+        if ($newMode === Meeting::MODE_DARING) {
+            if (empty(trim((string) ($data['location_name'] ?? '')))) {
+                $data['location_name'] = 'Daring (Online)';
+            }
+            $data['gps_lat'] = null;
+            $data['gps_lng'] = null;
+        } else {
+            // Form edit mengirim 'lat'/'lng' sedangkan kolom database adalah 'gps_lat'/'gps_lng'
+            $rawLat = $request->input('gps_lat', $request->input('lat'));
+            $rawLng = $request->input('gps_lng', $request->input('lng'));
+            $gpsLat = $this->normalizeCoordinate($rawLat, -90, 90);
+            $gpsLng = $this->normalizeCoordinate($rawLng, -180, 180);
+
+            if (($gpsLat === null || $gpsLng === null) && $request->filled('location_name')) {
+                $loc = \App\Models\Location::where('name', $request->location_name)->first();
+                if ($loc) {
+                    $gpsLat = $gpsLat ?? $this->normalizeCoordinate($loc->latitude, -90, 90);
+                    $gpsLng = $gpsLng ?? $this->normalizeCoordinate($loc->longitude, -180, 180);
+                }
+            }
+
+            if ($gpsLat !== null) {
+                $data['gps_lat'] = $gpsLat;
+            }
+            if ($gpsLng !== null) {
+                $data['gps_lng'] = $gpsLng;
             }
         }
 
-        if ($gpsLat !== null) {
-            $data['gps_lat'] = $gpsLat;
+        if (in_array($newMode, [Meeting::MODE_DARING, Meeting::MODE_HYBRID], true)) {
+            if (!$meeting->redeem_code) {
+                $data['redeem_code'] = Meeting::generateUniqueRedeemCode();
+            }
+        } else {
+            // Mode luring tidak menggunakan redeem code maupun link daring
+            $data['redeem_code'] = null;
+            $data['redeem_expires_at'] = null;
+            $data['meeting_link'] = null;
         }
-        if ($gpsLng !== null) {
-            $data['gps_lng'] = $gpsLng;
-        }
+
         if (array_key_exists('geofence_radius', $data) && empty($data['geofence_radius'])) {
             $data['geofence_radius'] = 100;
         }

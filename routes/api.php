@@ -66,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/log', [PresensiApiController::class, 'logs']);
         Route::get('/rapat', [PresensiApiController::class, 'meetings']);
         Route::post('/rapat/check-in', [PresensiApiController::class, 'checkInMeeting']);
+        Route::post('/rapat/redeem', [PresensiApiController::class, 'redeemMeetingCode']);
         Route::get('/rekapitulasi', [PresensiApiController::class, 'summary']);
     });
 
