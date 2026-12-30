@@ -89,14 +89,21 @@
                 </div>
             </div>
 
-            <!-- Admin/Operator: Create New Meeting -->
+            <!-- Admin/Operator: Create New Meeting (Collapsible) -->
             @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
-            <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-sipega-orange p-8">
-                <h3 class="text-xl font-black mb-6 text-sipega-navy italic uppercase tracking-tighter flex justify-between items-center">
-                    🚀 Daftarkan Kegiatan/Rapat Baru
-                    <button type="button" onclick="openLocationModal()" class="text-[10px] bg-sipega-navy text-white px-4 py-2 rounded-full font-black uppercase shadow-lg hover:bg-black transition cursor-pointer">+ Master Lokasi</button>
-                </h3>
-                <form action="{{ route('admin.meetings.store') }}" method="POST" class="space-y-6">
+            <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-sipega-orange p-6">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <h3 class="text-lg font-black text-sipega-navy italic uppercase tracking-tighter">
+                        🚀 Daftarkan Kegiatan/Rapat Baru
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openLocationModal()" class="text-[10px] bg-gray-100 text-sipega-navy hover:bg-gray-200 px-3.5 py-2 rounded-full font-black uppercase transition cursor-pointer">+ Master Lokasi</button>
+                        <button type="button" id="toggleCreateMeetingBtn" onclick="toggleCreateMeetingForm()" class="text-[10px] bg-sipega-orange hover:bg-orange-600 text-white px-4 py-2 rounded-full font-black uppercase shadow-md transition cursor-pointer">
+                            {{ $errors->any() ? '▲ Tutup Form' : '＋ Buka Form Kegiatan' }}
+                        </button>
+                    </div>
+                </div>
+                <form id="createMeetingForm" action="{{ route('admin.meetings.store') }}" method="POST" class="space-y-6 mt-6 pt-6 border-t border-gray-100 {{ $errors->any() ? '' : 'hidden' }}">
                     @csrf
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-1">
@@ -228,98 +235,150 @@
             <div id="riwayat-kegiatan" class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl p-8">
                 <h3 class="text-2xl font-extrabold mb-6 text-sipega-navy">📜 Riwayat & Dokumentasi Kegiatan</h3>
                 
-                <div class="space-y-6">
+                <div class="space-y-4">
                     @forelse($availableMeetings as $meeting)
-                    <div class="p-6 bg-gray-50 border border-gray-100 rounded-3xl group hover:border-sipega-orange transition-all relative">
-                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                            <div>
-                                <h4 class="font-black text-gray-800 text-lg uppercase italic tracking-tighter">{{ $meeting->title }}</h4>
-                                <div class="flex flex-wrap gap-2 mt-1">
+                    @php
+                        $meetingMode = strtolower((string) ($meeting->mode ?? 'luring'));
+                        $modeBadgeClass = match($meetingMode) {
+                            'daring' => 'bg-emerald-100 text-emerald-700',
+                            'hybrid' => 'bg-purple-100 text-purple-700',
+                            default => 'bg-slate-200 text-slate-700',
+                        };
+                        $modeBadgeText = match($meetingMode) {
+                            'daring' => '💻 DARING',
+                            'hybrid' => '🔀 HYBRID',
+                            default => '🏢 LURING',
+                        };
+                        $openShort = $meeting->open_time ? substr(trim((string) $meeting->open_time), 0, 5) : null;
+                        $closeShort = $meeting->close_time ? substr(trim((string) $meeting->close_time), 0, 5) : null;
+                        $mSummary = ($isCommittee && isset($meetingSummaries[$meeting->id])) ? $meetingSummaries[$meeting->id] : null;
+                        $mCounts = $mSummary['counts'] ?? null;
+                        $absentRows = $mSummary['absent_rows'] ?? collect();
+                        $pendingRows = $mSummary['pending_approval_rows'] ?? collect();
+                        $autoOpenPanel = $canApproveParticipants && $mCounts && $mCounts['pending_approval'] > 0;
+                    @endphp
+                    <div class="p-5 bg-gray-50 border border-gray-100 rounded-3xl group hover:border-sipega-orange transition-all relative">
+                        <!-- Header Row: Judul + Meta + Tombol Aksi 1 Baris -->
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-black text-gray-800 text-base uppercase italic tracking-tighter truncate">{{ $meeting->title }}</h4>
+                                <div class="flex flex-wrap gap-1.5 mt-1.5">
                                     <span class="text-[9px] bg-sipega-navy/5 text-sipega-navy px-2 py-0.5 rounded-md font-bold uppercase tracking-wider">📅 {{ \Carbon\Carbon::parse($meeting->date)->format('d/m/Y') }}</span>
-                                    <span class="text-[9px] bg-sipega-navy/5 text-sipega-navy px-2 py-0.5 rounded-md font-bold uppercase">🕒 {{ $meeting->start_time }} WITA</span>
-                                    @php
-                                        $meetingMode = strtolower((string) ($meeting->mode ?? 'luring'));
-                                        $modeBadgeClass = match($meetingMode) {
-                                            'daring' => 'bg-emerald-100 text-emerald-700',
-                                            'hybrid' => 'bg-purple-100 text-purple-700',
-                                            default => 'bg-slate-200 text-slate-700',
-                                        };
-                                        $modeBadgeText = match($meetingMode) {
-                                            'daring' => '💻 DARING',
-                                            'hybrid' => '🔀 HYBRID',
-                                            default => '🏢 LURING',
-                                        };
-                                    @endphp
+                                    <span class="text-[9px] bg-sipega-navy/5 text-sipega-navy px-2 py-0.5 rounded-md font-bold uppercase">🕒 {{ substr((string) $meeting->start_time, 0, 5) }} WITA</span>
                                     <span class="text-[9px] {{ $modeBadgeClass }} px-2 py-0.5 rounded-md font-black uppercase">{{ $modeBadgeText }}</span>
                                     <span class="text-[9px] bg-orange-100 text-sipega-orange px-2 py-0.5 rounded-md font-black uppercase">📍 {{ $meeting->location_name ?? 'Lokasi Belum Diatur' }}</span>
                                     @if($meeting->meeting_link && $meeting->supportsRedeemCode())
                                         <a href="{{ $meeting->meeting_link }}" target="_blank" rel="noopener" class="text-[9px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md font-black uppercase hover:bg-blue-200 transition">🔗 Link Meeting</a>
                                     @endif
-                                    @if($meeting->open_time)
-                                        <span class="text-[9px] bg-green-100 text-green-700 px-2 py-0.5 rounded-md font-black uppercase">OPEN: {{ $meeting->open_time }}</span>
-                                    @endif
-                                    @if($meeting->close_time)
-                                        <span class="text-[9px] bg-red-100 text-red-700 px-2 py-0.5 rounded-md font-black uppercase">CLOSE: {{ $meeting->close_time }}</span>
+                                    @if($openShort || $closeShort)
+                                        <span class="text-[9px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-black uppercase">
+                                            ⏱ {{ $openShort ?? '—' }}–{{ $closeShort ?? '—' }}
+                                        </span>
                                     @endif
                                 </div>
                             </div>
-                            <div class="flex flex-wrap gap-1.5 justify-end">
+                            <div class="flex flex-nowrap items-center gap-1.5 shrink-0">
                                 <!-- Admin Actions -->
                                 @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
-                                    <a href="{{ route('admin.meetings.qr', $meeting->id) }}" target="_blank" class="w-10 h-10 flex items-center justify-center bg-sipega-navy text-white rounded-xl shadow-lg hover:bg-black transition cursor-pointer" title="QR Screen">
-                                        <span class="text-lg">📱</span>
+                                    <a href="{{ route('admin.meetings.qr', $meeting->id) }}" target="_blank" class="w-9 h-9 flex items-center justify-center bg-sipega-navy text-white rounded-xl shadow-sm hover:bg-black transition cursor-pointer" title="QR / Layar Redeem">
+                                        <span class="text-base">📱</span>
                                     </a>
-                                    <a href="{{ route('admin.meetings.print-qr', $meeting->id) }}" target="_blank" class="w-10 h-10 flex items-center justify-center bg-white border-2 border-sipega-navy text-sipega-navy rounded-xl shadow-lg hover:bg-sipega-navy hover:text-white transition cursor-pointer" title="Cetak Barcode">
-                                        <span class="text-lg">🖨️</span>
+                                    <a href="{{ route('admin.meetings.print-qr', $meeting->id) }}" target="_blank" class="w-9 h-9 flex items-center justify-center bg-white border border-sipega-navy text-sipega-navy rounded-xl shadow-sm hover:bg-sipega-navy hover:text-white transition cursor-pointer" title="Cetak Barcode">
+                                        <span class="text-base">🖨️</span>
                                     </a>
-                                    <button type="button" onclick="openEditModal({{ $meeting->id }})" class="w-10 h-10 flex items-center justify-center bg-orange-50 text-sipega-orange rounded-xl border border-orange-200 hover:bg-sipega-orange hover:text-white transition shadow-sm cursor-pointer" title="Edit">
-                                        <span class="text-lg">✏️</span>
+                                    <button type="button" onclick="openEditModal({{ $meeting->id }})" class="w-9 h-9 flex items-center justify-center bg-orange-50 text-sipega-orange rounded-xl border border-orange-200 hover:bg-sipega-orange hover:text-white transition shadow-sm cursor-pointer" title="Edit">
+                                        <span class="text-base">✏️</span>
                                     </button>
                                     @if(auth()->user()->role === 'Admin')
                                     <form action="{{ route('admin.meetings.destroy', $meeting->id) }}" method="POST" class="inline" onsubmit="return confirm('⚠️ SIPEGA: Hapus kegiatan ini secara permanen?')">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="w-10 h-10 flex items-center justify-center bg-red-50 text-red-600 rounded-xl border border-red-200 hover:bg-red-600 hover:text-white transition shadow-sm cursor-pointer" title="Hapus">
-                                            <span class="text-lg">🗑️</span>
+                                        <button type="submit" class="w-9 h-9 flex items-center justify-center bg-red-50 text-red-600 rounded-xl border border-red-200 hover:bg-red-600 hover:text-white transition shadow-sm cursor-pointer" title="Hapus">
+                                            <span class="text-base">🗑️</span>
                                         </button>
                                     </form>
                                     @endif
                                 @endif
                                 
-                                <a href="{{ route('admin.meetings.download-attendance', $meeting->id) }}" class="w-10 h-10 flex items-center justify-center bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-800 transition cursor-pointer" title="Absensi PDF">
-                                    <span class="text-lg">📄</span>
+                                <a href="{{ route('admin.meetings.download-attendance', $meeting->id) }}" class="w-9 h-9 flex items-center justify-center bg-blue-600 text-white rounded-xl shadow-sm hover:bg-blue-800 transition cursor-pointer" title="Absensi PDF">
+                                    <span class="text-base">📄</span>
                                 </a>
                                 @if($meeting->minutes_text)
-                                    <a href="{{ route('admin.meetings.download-minutes', $meeting->id) }}" class="w-10 h-10 flex items-center justify-center bg-green-600 text-white rounded-xl shadow-lg hover:bg-green-800 transition cursor-pointer" title="Notulensi PDF">
-                                        <span class="text-lg">📝</span>
+                                    <a href="{{ route('admin.meetings.download-minutes', $meeting->id) }}" class="w-9 h-9 flex items-center justify-center bg-green-600 text-white rounded-xl shadow-sm hover:bg-green-800 transition cursor-pointer" title="Notulensi PDF">
+                                        <span class="text-base">📝</span>
                                     </a>
                                 @endif
                             </div>
                         </div>
 
-                        <div class="bg-white border border-gray-100 rounded-2xl p-4 mb-4">
+                        <!-- Compact Bar: Ringkasan + Tombol Show/Hide Panel -->
+                        <div class="mt-3 pt-3 border-t border-gray-200/80 flex flex-wrap items-center justify-between gap-2">
+                            @if($mCounts)
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
+                                    <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700">Undangan: {{ $mCounts['invited'] }}</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700">✓ Hadir: {{ $mCounts['hadir'] }}</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">⚠ Belum: {{ $mCounts['absent_total'] }}</span>
+                                    @if($mCounts['izin'] > 0)
+                                        <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-700">Izin: {{ $mCounts['izin'] }}</span>
+                                    @endif
+                                    @if($mCounts['alpa'] > 0)
+                                        <span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700">Alpa: {{ $mCounts['alpa'] }}</span>
+                                    @endif
+                                    @if($mCounts['pending_approval'] > 0)
+                                        <span class="px-2 py-0.5 rounded-lg bg-orange-500 text-white animate-pulse">⏳ Menunggu: {{ $mCounts['pending_approval'] }}</span>
+                                    @endif
+                                </div>
+                            @else
+                                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Detail Kegiatan</span>
+                            @endif
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="toggleMeetingPanel('agendaPanel_{{ $meeting->id }}', this)" class="px-2.5 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-sipega-orange text-gray-700 text-[10px] font-black uppercase tracking-wider transition cursor-pointer">
+                                    📌 Agenda <span data-arrow>▾</span>
+                                </button>
+                                @if($isCommittee && $meeting->supportsRedeemCode())
+                                    @php
+                                        $formattedCode = $meeting->formattedRedeemCode();
+                                        $codeExpired = $meeting->redeem_expires_at && now('Asia/Makassar')->greaterThan($meeting->redeem_expires_at);
+                                    @endphp
+                                    <button type="button" onclick="toggleMeetingPanel('redeemPanel_{{ $meeting->id }}', this)" class="px-2.5 py-1.5 rounded-xl {{ $codeExpired ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-emerald-50 border-emerald-300 text-emerald-700' }} border hover:bg-emerald-600 hover:text-white text-[10px] font-black uppercase tracking-wider transition cursor-pointer">
+                                        🔑 Redeem Code <span data-arrow>▾</span>
+                                    </button>
+                                @endif
+                                @if($mSummary)
+                                    <button type="button" onclick="toggleMeetingPanel('absencePanel_{{ $meeting->id }}', this)" class="px-2.5 py-1.5 rounded-xl bg-sipega-navy hover:bg-black text-white text-[10px] font-black uppercase tracking-wider transition cursor-pointer shadow-sm">
+                                        📋 Peserta ({{ $mCounts['absent_total'] }}) <span data-arrow>{{ $autoOpenPanel ? '▴' : '▾' }}</span>
+                                    </button>
+                                @endif
+                                @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
+                                    <button type="button" onclick="toggleMeetingPanel('minutesPanel_{{ $meeting->id }}', this)" class="px-2.5 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-sipega-navy text-gray-700 text-[10px] font-black uppercase tracking-wider transition cursor-pointer">
+                                        📝 Notulensi{{ $meeting->minutes_text ? ' •' : '' }} <span data-arrow>▾</span>
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+
+                        <!-- Collapsible: Agenda & Keputusan (Default Hidden) -->
+                        <div id="agendaPanel_{{ $meeting->id }}" class="hidden mt-3 bg-white border border-gray-100 rounded-2xl p-4">
                             <p class="text-[10px] font-black text-sipega-orange uppercase tracking-widest mb-1">Agenda & Keputusan:</p>
                             <p class="text-sm text-gray-600 font-bold leading-relaxed">{{ $meeting->agenda }}</p>
                         </div>
 
+                        <!-- Collapsible: Redeem Code (Default Hidden, Hanya Daring/Hybrid) -->
                         @if($isCommittee && $meeting->supportsRedeemCode())
-                            @php
-                                $formattedCode = $meeting->formattedRedeemCode();
-                                $codeExpired = $meeting->redeem_expires_at && now('Asia/Makassar')->greaterThan($meeting->redeem_expires_at);
-                            @endphp
-                            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div id="redeemPanel_{{ $meeting->id }}" class="hidden mt-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                                 <div>
                                     <p class="text-[9px] font-black text-emerald-700 uppercase tracking-widest">🔑 Redeem Code Presensi ({{ $meeting->modeLabel() }})</p>
-                                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                                    <div class="flex flex-wrap items-center gap-2 mt-1.5">
                                         <span class="text-lg font-black tracking-[0.2em] text-sipega-navy bg-white border border-emerald-200 px-3 py-1 rounded-xl select-all" id="redeemDisplay_{{ $meeting->id }}">
                                             {{ $formattedCode ?: 'BELUM TERBIT' }}
                                         </span>
                                         @if($formattedCode)
-                                            <button type="button" onclick="copyRedeemCode('{{ $formattedCode }}', this)" class="px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-xl text-[10px] font-black uppercase transition cursor-pointer">
+                                            <button type="button" onclick="copyRedeemCode('{{ $formattedCode }}', this)" class="px-3 py-1.5 bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-xl text-[10px] font-black uppercase transition cursor-pointer">
                                                 Salin
                                             </button>
                                         @endif
                                     </div>
-                                    <p class="text-[10px] mt-1 font-bold {{ $codeExpired ? 'text-rose-600' : 'text-emerald-700' }}">
+                                    <p class="text-[10px] mt-1.5 font-bold {{ $codeExpired ? 'text-rose-600' : 'text-emerald-700' }}">
                                         @if($meeting->redeem_expires_at)
                                             {{ $codeExpired ? '⚠ Kedaluwarsa pada ' : '⏳ Berlaku hingga ' }}{{ $meeting->redeem_expires_at->timezone('Asia/Makassar')->format('d/m/Y H:i') }} WITA
                                         @else
@@ -329,55 +388,23 @@
                                 </div>
                                 <form action="{{ route('admin.meetings.redeem-code.rotate', $meeting->id) }}" method="POST" class="flex flex-wrap items-center gap-2 shrink-0">
                                     @csrf
-                                    <select name="ttl_minutes" class="border border-emerald-200 rounded-xl px-2.5 py-2 text-[10px] font-bold bg-white text-gray-700">
+                                    <select name="ttl_minutes" class="border border-emerald-200 rounded-xl pl-3 pr-8 py-2 min-w-[140px] text-[10px] font-bold bg-white text-gray-700">
                                         <option value="0">Ikuti Jam Rapat</option>
                                         <option value="15">15 Menit</option>
                                         <option value="30">30 Menit</option>
                                         <option value="60">60 Menit</option>
                                         <option value="120">2 Jam</option>
                                     </select>
-                                    <button type="submit" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow cursor-pointer">
+                                    <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow cursor-pointer whitespace-nowrap">
                                         ↻ Ganti Kode
                                     </button>
                                 </form>
                             </div>
                         @endif
 
-                        <!-- Panitia & Pimpinan: Daftar Peserta Undangan yang Belum Scan / Tidak Hadir -->
-                        @if($isCommittee && isset($meetingSummaries[$meeting->id]))
-                            @php
-                                $mSummary = $meetingSummaries[$meeting->id];
-                                $mCounts = $mSummary['counts'];
-                                $absentRows = $mSummary['absent_rows'];
-                                $pendingRows = $mSummary['pending_approval_rows'];
-                                $autoOpenPanel = $canApproveParticipants && $mCounts['pending_approval'] > 0;
-                            @endphp
-                            <div class="mt-4 pt-4 border-t border-gray-200 space-y-3">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
-                                        <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700">Undangan: {{ $mCounts['invited'] }}</span>
-                                        <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">✓ Hadir: {{ $mCounts['hadir'] }}</span>
-                                        <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-800">⚠ Belum Scan: {{ $mCounts['absent_total'] }}</span>
-                                        @if($mCounts['izin'] > 0)
-                                            <span class="px-2 py-1 rounded-lg bg-blue-100 text-blue-700">Izin: {{ $mCounts['izin'] }}</span>
-                                        @endif
-                                        @if($mCounts['alpa'] > 0)
-                                            <span class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700">Alpa: {{ $mCounts['alpa'] }}</span>
-                                        @endif
-                                        @if($mCounts['pending_approval'] > 0)
-                                            <span class="px-2 py-1 rounded-lg bg-orange-500 text-white animate-pulse">⏳ Menunggu Pimpinan: {{ $mCounts['pending_approval'] }}</span>
-                                        @endif
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onclick="toggleAbsencePanel({{ $meeting->id }})"
-                                        class="px-3 py-1.5 rounded-xl bg-sipega-navy hover:bg-black text-white text-[10px] font-black uppercase tracking-wider transition cursor-pointer shadow-sm"
-                                    >
-                                        📋 Kelola Belum Hadir ({{ $mCounts['absent_total'] }})
-                                    </button>
-                                </div>
-
-                                <div id="absencePanel_{{ $meeting->id }}" class="{{ $autoOpenPanel ? '' : 'hidden' }} space-y-4">
+                        <!-- Collapsible: Daftar Peserta Undangan yang Belum Scan / Tidak Hadir -->
+                        @if($mSummary)
+                            <div id="absencePanel_{{ $meeting->id }}" class="{{ $autoOpenPanel ? '' : 'hidden' }} mt-3 space-y-4">
                                     <!-- PANEL PERSETUJUAN PIMPINAN -->
                                     @if($canApproveParticipants && $pendingRows->isNotEmpty())
                                         <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
@@ -518,17 +545,16 @@
                                         </form>
                                     @endif
                                 </div>
-                            </div>
                         @endif
 
-                        <!-- Operator: Write Minutes -->
+                        <!-- Collapsible: Operator Write Minutes (Default Hidden) -->
                         @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
-                        <div class="mt-4 border-t pt-4">
+                        <div id="minutesPanel_{{ $meeting->id }}" class="hidden mt-3 bg-white border border-gray-100 rounded-2xl p-4">
                             <form action="{{ route('admin.meetings.minutes', $meeting->id) }}" method="POST">
                                 @csrf
                                 <label class="text-[10px] font-black text-gray-400 uppercase mb-2 block">Tulis/Perbarui Notulensi Rapat:</label>
-                                <textarea name="minutes" rows="3" class="w-full border-2 border-gray-50 rounded-2xl p-4 text-sm font-medium focus:border-sipega-orange focus:ring-0" placeholder="Hasil keputusan rapat...">{{ $meeting->minutes_text }}</textarea>
-                                <button type="submit" class="mt-2 bg-gray-100 text-gray-500 font-black py-2 px-6 rounded-xl text-[10px] uppercase tracking-widest hover:bg-sipega-orange hover:text-white transition">SIMPAN NOTULENSI ✔</button>
+                                <textarea name="minutes" rows="3" class="w-full border-2 border-gray-100 rounded-2xl p-3 text-sm font-medium focus:border-sipega-orange focus:ring-0" placeholder="Hasil keputusan rapat...">{{ $meeting->minutes_text }}</textarea>
+                                <button type="submit" class="mt-2 bg-sipega-navy text-white font-black py-2 px-5 rounded-xl text-[10px] uppercase tracking-widest hover:bg-sipega-orange transition cursor-pointer">SIMPAN NOTULENSI ✔</button>
                             </form>
                         </div>
                         @endif
@@ -921,11 +947,32 @@
             document.getElementById('editMeetingModal').classList.add('hidden');
         }
 
-        function toggleAbsencePanel(meetingId) {
-            const panel = document.getElementById('absencePanel_' + meetingId);
-            if (panel) {
-                panel.classList.toggle('hidden');
+        function toggleCreateMeetingForm() {
+            const form = document.getElementById('createMeetingForm');
+            const btn = document.getElementById('toggleCreateMeetingBtn');
+            if (!form) return;
+            const isHidden = form.classList.toggle('hidden');
+            if (btn) {
+                btn.innerText = isHidden ? '＋ Buka Form Kegiatan' : '▲ Tutup Form';
             }
+        }
+
+        function toggleMeetingPanel(panelId, btn) {
+            const panel = document.getElementById(panelId);
+            if (!panel) return;
+            const isHidden = panel.classList.toggle('hidden');
+            if (btn) {
+                const arrow = btn.querySelector('[data-arrow]');
+                if (arrow) {
+                    arrow.innerText = isHidden ? '▾' : '▴';
+                }
+                btn.classList.toggle('ring-2', !isHidden);
+                btn.classList.toggle('ring-sipega-orange/50', !isHidden);
+            }
+        }
+
+        function toggleAbsencePanel(meetingId) {
+            toggleMeetingPanel('absencePanel_' + meetingId);
         }
 
         function toggleUserSelection(type) {
