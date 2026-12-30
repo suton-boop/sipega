@@ -47,14 +47,51 @@
                             Ada <b>{{ $totalPendingApprovals }}</b> usulan status peserta rapat (Izin / Tanpa Keterangan / Hadir) dari panitia yang menunggu keputusan Anda.
                         </p>
                     </div>
-                    <a href="#riwayat-kegiatan" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow transition">
-                        Tinjau Sekarang ↓
-                    </a>
+                    <button type="button" onclick="switchAttendanceTab('riwayat')" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow transition cursor-pointer">
+                        Tinjau Sekarang →
+                    </button>
                 </div>
             @endif
 
-            <!-- Check-in Section (QR Luring/Hybrid & Redeem Code Daring/Hybrid) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Sub-Menu Navigasi (Hanya tampilkan bagian yang dibutuhkan) -->
+            <div class="bg-white rounded-3xl shadow-lg p-2 border border-gray-100 flex flex-wrap gap-2" role="tablist" aria-label="Sub Menu Daftar Hadir">
+                <button
+                    type="button"
+                    data-att-tab="presensi"
+                    onclick="switchAttendanceTab('presensi')"
+                    class="att-tab-btn flex-1 min-w-[140px] flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
+                >
+                    <span>📸</span>
+                    <span>Presensi</span>
+                </button>
+                <button
+                    type="button"
+                    data-att-tab="riwayat"
+                    onclick="switchAttendanceTab('riwayat')"
+                    class="att-tab-btn flex-1 min-w-[150px] flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
+                >
+                    <span>📜</span>
+                    <span>Daftar Kegiatan</span>
+                    <span class="att-tab-badge px-2 py-0.5 rounded-full text-[9px] font-black bg-gray-200 text-gray-700">{{ $availableMeetings->count() }}</span>
+                    @if($canApproveParticipants && $totalPendingApprovals > 0)
+                        <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="{{ $totalPendingApprovals }} menunggu persetujuan"></span>
+                    @endif
+                </button>
+                @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
+                <button
+                    type="button"
+                    data-att-tab="buat"
+                    onclick="switchAttendanceTab('buat')"
+                    class="att-tab-btn flex-1 min-w-[140px] flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
+                >
+                    <span>＋</span>
+                    <span>Buat Kegiatan</span>
+                </button>
+                @endif
+            </div>
+
+            <!-- SUB-MENU 1: Check-in Section (QR Luring/Hybrid & Redeem Code Daring/Hybrid) -->
+            <div id="tabPanel_presensi" class="att-tab-panel grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-blue-600 p-8">
                     <h3 class="text-xl font-extrabold mb-3 text-sipega-navy">📍 Scan Presensi Luring</h3>
                     <p class="text-gray-600 mb-5 text-xs font-medium leading-relaxed">Gunakan kamera scanner untuk kegiatan mode <b>Luring</b> atau peserta hadir di lokasi pada mode <b>Hybrid</b> (memerlukan GPS aktif).</p>
@@ -89,21 +126,16 @@
                 </div>
             </div>
 
-            <!-- Admin/Operator: Create New Meeting (Collapsible) -->
+            <!-- SUB-MENU 3: Admin/Operator Create New Meeting -->
             @if(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']))
-            <div class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-sipega-orange p-6">
-                <div class="flex flex-wrap justify-between items-center gap-3">
-                    <h3 class="text-lg font-black text-sipega-navy italic uppercase tracking-tighter">
+            <div id="tabPanel_buat" class="att-tab-panel hidden bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-sipega-orange p-6 md:p-8">
+                <div class="flex flex-wrap justify-between items-center gap-3 pb-5 border-b border-gray-100">
+                    <h3 class="text-lg md:text-xl font-black text-sipega-navy italic uppercase tracking-tighter">
                         🚀 Daftarkan Kegiatan/Rapat Baru
                     </h3>
-                    <div class="flex items-center gap-2">
-                        <button type="button" onclick="openLocationModal()" class="text-[10px] bg-gray-100 text-sipega-navy hover:bg-gray-200 px-3.5 py-2 rounded-full font-black uppercase transition cursor-pointer">+ Master Lokasi</button>
-                        <button type="button" id="toggleCreateMeetingBtn" onclick="toggleCreateMeetingForm()" class="text-[10px] bg-sipega-orange hover:bg-orange-600 text-white px-4 py-2 rounded-full font-black uppercase shadow-md transition cursor-pointer">
-                            {{ $errors->any() ? '▲ Tutup Form' : '＋ Buka Form Kegiatan' }}
-                        </button>
-                    </div>
+                    <button type="button" onclick="openLocationModal()" class="text-[10px] bg-sipega-navy text-white hover:bg-black px-4 py-2 rounded-full font-black uppercase shadow-md transition cursor-pointer">+ Master Lokasi</button>
                 </div>
-                <form id="createMeetingForm" action="{{ route('admin.meetings.store') }}" method="POST" class="space-y-6 mt-6 pt-6 border-t border-gray-100 {{ $errors->any() ? '' : 'hidden' }}">
+                <form id="createMeetingForm" action="{{ route('admin.meetings.store') }}" method="POST" class="space-y-6 mt-6">
                     @csrf
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-1">
@@ -231,11 +263,31 @@
             </div>
             @endif
 
-            <!-- History & Minutes Section -->
-            <div id="riwayat-kegiatan" class="bg-white overflow-hidden shadow-2xl sm:rounded-3xl p-8">
-                <h3 class="text-2xl font-extrabold mb-6 text-sipega-navy">📜 Riwayat & Dokumentasi Kegiatan</h3>
+            <!-- SUB-MENU 2: History & Minutes Section -->
+            <div id="tabPanel_riwayat" class="att-tab-panel hidden bg-white overflow-hidden shadow-2xl sm:rounded-3xl border-t-[10px] border-sipega-navy p-6 md:p-8">
+                <div id="riwayat-kegiatan" class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+                    <h3 class="text-xl font-extrabold text-sipega-navy">📜 Riwayat & Dokumentasi Kegiatan</h3>
+                    <div class="flex flex-wrap items-center gap-1.5" id="meetingModeFilters">
+                        <button type="button" data-mode-filter="all" onclick="filterMeetingsByMode('all', this)" class="mode-filter-btn px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-sipega-navy text-white transition cursor-pointer">Semua</button>
+                        <button type="button" data-mode-filter="luring" onclick="filterMeetingsByMode('luring', this)" class="mode-filter-btn px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-gray-100 text-gray-600 hover:bg-gray-200 transition cursor-pointer">Luring</button>
+                        <button type="button" data-mode-filter="daring" onclick="filterMeetingsByMode('daring', this)" class="mode-filter-btn px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-gray-100 text-gray-600 hover:bg-gray-200 transition cursor-pointer">Daring</button>
+                        <button type="button" data-mode-filter="hybrid" onclick="filterMeetingsByMode('hybrid', this)" class="mode-filter-btn px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-gray-100 text-gray-600 hover:bg-gray-200 transition cursor-pointer">Hybrid</button>
+                    </div>
+                </div>
+
+                @if($availableMeetings->count() > 0)
+                <div class="mb-4">
+                    <input
+                        type="text"
+                        id="meetingSearchInput"
+                        oninput="applyMeetingFilters()"
+                        placeholder="🔍 Cari judul kegiatan atau lokasi..."
+                        class="w-full border-2 border-gray-100 rounded-2xl px-4 py-2.5 text-xs font-bold focus:border-sipega-orange focus:ring-0 bg-gray-50/60"
+                    >
+                </div>
+                @endif
                 
-                <div class="space-y-4">
+                <div class="space-y-4" id="meetingCardsList">
                     @forelse($availableMeetings as $meeting)
                     @php
                         $meetingMode = strtolower((string) ($meeting->mode ?? 'luring'));
@@ -257,7 +309,7 @@
                         $pendingRows = $mSummary['pending_approval_rows'] ?? collect();
                         $autoOpenPanel = $canApproveParticipants && $mCounts && $mCounts['pending_approval'] > 0;
                     @endphp
-                    <div class="p-5 bg-gray-50 border border-gray-100 rounded-3xl group hover:border-sipega-orange transition-all relative">
+                    <div class="meeting-card-item p-5 bg-gray-50 border border-gray-100 rounded-3xl group hover:border-sipega-orange transition-all relative" data-mode="{{ $meetingMode }}" data-search="{{ mb_strtolower($meeting->title . ' ' . ($meeting->location_name ?? '')) }}">
                         <!-- Header Row: Judul + Meta + Tombol Aksi 1 Baris -->
                         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <div class="min-w-0 flex-1">
@@ -565,7 +617,15 @@
                         <p class="text-gray-400 italic text-sm font-medium uppercase tracking-widest text-[10px]">Belum ada kegiatan/rapat terdaftar.</p>
                     </div>
                     @endforelse
-              <!-- MODAL: ADD LOCATION -->
+                    <div id="meetingNoFilterMatch" class="hidden text-center py-8 bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200">
+                        <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Tidak ada kegiatan yang cocok dengan filter.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD LOCATION -->
     <div id="locationModal" class="fixed inset-0 bg-sipega-navy/90 backdrop-blur-md z-[100] hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-[3rem] w-full max-w-lg shadow-2xl overflow-hidden relative border-t-[12px] border-sipega-orange">
             <!-- Close Button -->
@@ -616,8 +676,6 @@
             </div>
         </div>
     </div>
-            </div>
-        </div>
     <!-- MODAL: QR SCANNER -->
     <div id="scannerModal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-[110] hidden flex flex-col items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-[3rem] overflow-hidden shadow-2xl relative">
@@ -1171,22 +1229,122 @@
             }
         }
 
+        const HAS_CREATE_TAB = @json(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']));
+        let currentModeFilter = 'all';
+
+        function switchAttendanceTab(tab, updateUrl = true) {
+            const allowedTabs = HAS_CREATE_TAB ? ['presensi', 'riwayat', 'buat'] : ['presensi', 'riwayat'];
+            if (!allowedTabs.includes(tab)) {
+                tab = 'presensi';
+            }
+
+            allowedTabs.forEach(t => {
+                const panel = document.getElementById('tabPanel_' + t);
+                if (panel) {
+                    panel.classList.toggle('hidden', t !== tab);
+                }
+            });
+
+            document.querySelectorAll('.att-tab-btn').forEach(btn => {
+                const active = btn.dataset.attTab === tab;
+                btn.classList.toggle('bg-sipega-navy', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('shadow-md', active);
+                btn.classList.toggle('bg-gray-50', !active);
+                btn.classList.toggle('text-gray-600', !active);
+                btn.classList.toggle('hover:bg-gray-100', !active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+
+                const badge = btn.querySelector('.att-tab-badge');
+                if (badge) {
+                    badge.classList.toggle('bg-white/20', active);
+                    badge.classList.toggle('text-white', active);
+                    badge.classList.toggle('bg-gray-200', !active);
+                    badge.classList.toggle('text-gray-700', !active);
+                }
+            });
+
+            if (updateUrl && window.history && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', tab);
+                url.hash = '';
+                window.history.replaceState({}, '', url.toString());
+            }
+        }
+
+        function filterMeetingsByMode(mode, btn) {
+            currentModeFilter = mode;
+            document.querySelectorAll('.mode-filter-btn').forEach(b => {
+                const active = b.dataset.modeFilter === mode;
+                b.classList.toggle('bg-sipega-navy', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('bg-gray-100', !active);
+                b.classList.toggle('text-gray-600', !active);
+            });
+            applyMeetingFilters();
+        }
+
+        function applyMeetingFilters() {
+            const searchEl = document.getElementById('meetingSearchInput');
+            const q = searchEl ? searchEl.value.toLowerCase().trim() : '';
+            const cards = document.querySelectorAll('#meetingCardsList .meeting-card-item');
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const cardMode = card.dataset.mode || 'luring';
+                const cardSearch = card.dataset.search || '';
+                const modeMatch = currentModeFilter === 'all' || cardMode === currentModeFilter;
+                const textMatch = q === '' || cardSearch.includes(q);
+                const show = modeMatch && textMatch;
+                card.classList.toggle('hidden', !show);
+                if (show) visibleCount++;
+            });
+
+            const emptyFilter = document.getElementById('meetingNoFilterMatch');
+            if (emptyFilter) {
+                emptyFilter.classList.toggle('hidden', cards.length === 0 || visibleCount > 0);
+            }
+        }
+
         // Initialize display
         document.addEventListener('DOMContentLoaded', () => {
             toggleUserSelection('All');
             toggleMeetingMode('luring');
 
-            // --- AUTO START SCANNER FOR MOBILE ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const paramTab = urlParams.get('tab');
+            const hasFlash = @json(session()->has('success') || session()->has('error') || $errors->any());
+            const hasRedeemOld = @json(old('redeem_code') !== null);
+            const hasValidationErrors = @json($errors->any());
+            const hasPendingApprovals = @json($canApproveParticipants && $totalPendingApprovals > 0);
+
+            let initialTab = 'presensi';
+            if (paramTab && ['presensi', 'riwayat', 'buat'].includes(paramTab)) {
+                initialTab = paramTab;
+            } else if (window.location.hash === '#riwayat-kegiatan') {
+                initialTab = 'riwayat';
+            } else if (hasRedeemOld) {
+                initialTab = 'presensi';
+            } else if (hasValidationErrors && HAS_CREATE_TAB) {
+                initialTab = 'buat';
+            } else if (hasPendingApprovals) {
+                initialTab = 'riwayat';
+            }
+
+            switchAttendanceTab(initialTab, false);
+
+            // --- AUTO START SCANNER FOR MOBILE (hanya saat tab Presensi aktif) ---
             const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
             const mobileBadge = document.getElementById('mobileScannerBadge');
-            const hasFlash = @json(session()->has('success') || session()->has('error') || $errors->any());
 
             if (isMobile) {
                 if (mobileBadge) mobileBadge.classList.remove('hidden');
                 
-                if (!hasFlash) {
-                    // Jangan ganggu pengguna jika sedang mengetik redeem code
+                if (initialTab === 'presensi' && !hasFlash) {
+                    // Jangan ganggu pengguna jika sedang mengetik redeem code atau berpindah tab
                     setTimeout(() => {
+                        const presensiPanel = document.getElementById('tabPanel_presensi');
+                        if (!presensiPanel || presensiPanel.classList.contains('hidden')) return;
                         const activeEl = document.activeElement;
                         if (activeEl && activeEl.id === 'redeem_code_input') return;
                         console.log("SIPEGA: Mobile detected, launching auto-scanner...");
