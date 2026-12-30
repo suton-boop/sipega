@@ -405,4 +405,35 @@ class MeetingRedeemCodeTest extends TestCase
             'status' => 'Hadir',
         ]);
     }
+
+    public function test_attendance_index_renders_successfully_for_admin_and_employee(): void
+    {
+        $admin = $this->makeUser('Admin');
+        $employee = $this->makeUser('Pegawai');
+
+        Meeting::create([
+            'title' => 'Rapat Render Test',
+            'target_type' => 'All',
+            'mode' => 'hybrid',
+            'date' => '2026-12-30',
+            'start_time' => '09:00:00',
+            'location_name' => 'Aula',
+            'redeem_code' => 'REND2345',
+            'agenda' => 'Test render',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->get(route('attendance.index'))
+            ->assertOk()
+            ->assertSee('tabPanel_presensi')
+            ->assertSee('tabPanel_riwayat')
+            ->assertSee('tabPanel_buat');
+
+        $this->actingAs($employee)->get(route('attendance.index'))
+            ->assertOk()
+            ->assertSee('tabPanel_presensi')
+            ->assertSee('tabPanel_riwayat')
+            ->assertDontSee('id="tabPanel_buat"', false)
+            ->assertDontSee('REND2345');
+    }
 }

@@ -1229,7 +1229,7 @@
             }
         }
 
-        const HAS_CREATE_TAB = @json(in_array(auth()->user()->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']));
+        const HAS_CREATE_TAB = {{ $isCommittee ? 'true' : 'false' }};
         let currentModeFilter = 'all';
 
         function switchAttendanceTab(tab, updateUrl = true) {
@@ -1313,10 +1313,10 @@
 
             const urlParams = new URLSearchParams(window.location.search);
             const paramTab = urlParams.get('tab');
-            const hasFlash = @json(session()->has('success') || session()->has('error') || $errors->any());
-            const hasRedeemOld = @json(old('redeem_code') !== null);
-            const hasValidationErrors = @json($errors->any());
-            const hasPendingApprovals = @json($canApproveParticipants && $totalPendingApprovals > 0);
+            const hasFlash = {{ (session()->has('success') || session()->has('error') || $errors->any()) ? 'true' : 'false' }};
+            const hasRedeemOld = {{ old('redeem_code') !== null ? 'true' : 'false' }};
+            const hasValidationErrors = {{ $errors->any() ? 'true' : 'false' }};
+            const hasPendingApprovals = {{ ($canApproveParticipants && $totalPendingApprovals > 0) ? 'true' : 'false' }};
 
             let initialTab = 'presensi';
             if (paramTab && ['presensi', 'riwayat', 'buat'].includes(paramTab)) {
