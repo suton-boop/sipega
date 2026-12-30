@@ -31,6 +31,16 @@
             </div>
             @endif
 
+            @if($errors->any())
+            <div class="bg-rose-50 border-l-4 border-rose-500 p-4 rounded-xl text-xs text-rose-800 font-bold">
+                <ul class="list-disc list-inside space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
+
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs text-gray-600">
@@ -83,12 +93,19 @@
                                     </template>
                                     <template x-if="!editing">
                                         <td class="px-5 py-4 text-center whitespace-nowrap">
+                                            @if($canEditBalances ?? false)
                                             <button @click="editing = true" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-sipega-navy font-bold rounded-lg text-[10px] transition">
                                                 Edit Kuota
                                             </button>
+                                            @else
+                                            <span class="px-2.5 py-1 bg-slate-50 text-gray-400 font-semibold rounded-lg text-[10px]">
+                                                Lihat Saja
+                                            </span>
+                                            @endif
                                         </td>
                                     </template>
 
+                                    @if($canEditBalances ?? false)
                                     <!-- Edit Mode Form Inline -->
                                     <template x-if="editing">
                                         <td colspan="6" class="px-5 py-4 bg-amber-50/50">
@@ -98,23 +115,23 @@
                                                 <div class="flex items-center gap-2">
                                                     <div>
                                                         <label class="block text-[9px] font-bold text-gray-500">N-2</label>
-                                                        <input type="number" name="remaining_n2" value="{{ $bal->remaining_n2 }}" min="0" max="12" class="w-16 text-xs rounded border-gray-300">
+                                                        <input type="number" name="remaining_n2" value="{{ $bal->remaining_n2 }}" min="0" max="12" required class="w-16 text-xs rounded border-gray-300">
                                                     </div>
                                                     <div>
                                                         <label class="block text-[9px] font-bold text-gray-500">N-1</label>
-                                                        <input type="number" name="remaining_n1" value="{{ $bal->remaining_n1 }}" min="0" max="12" class="w-16 text-xs rounded border-gray-300">
+                                                        <input type="number" name="remaining_n1" value="{{ $bal->remaining_n1 }}" min="0" max="12" required class="w-16 text-xs rounded border-gray-300">
                                                     </div>
                                                     <div>
                                                         <label class="block text-[9px] font-bold text-gray-500">Hak N</label>
-                                                        <input type="number" name="initial_quota" value="{{ $bal->initial_quota }}" min="0" max="12" class="w-16 text-xs rounded border-gray-300">
+                                                        <input type="number" name="initial_quota" value="{{ $bal->initial_quota }}" min="0" max="12" required class="w-16 text-xs rounded border-gray-300">
                                                     </div>
                                                     <div>
                                                         <label class="block text-[9px] font-bold text-gray-500">Terpakai</label>
-                                                        <input type="number" name="used_quota" value="{{ $bal->used_quota }}" min="0" max="12" class="w-16 text-xs rounded border-gray-300">
+                                                        <input type="number" name="used_quota" value="{{ $bal->used_quota }}" min="0" max="12" required class="w-16 text-xs rounded border-gray-300">
                                                     </div>
                                                     <div>
                                                         <label class="block text-[9px] font-bold text-gray-500">Sisa N</label>
-                                                        <input type="number" name="remaining_quota" value="{{ $bal->remaining_quota }}" min="0" max="12" class="w-16 text-xs rounded border-gray-300">
+                                                        <input type="number" name="remaining_quota" value="{{ $bal->remaining_quota }}" min="0" max="12" required class="w-16 text-xs rounded border-gray-300">
                                                     </div>
                                                 </div>
                                                 <div class="flex items-center gap-1.5">
@@ -124,6 +141,7 @@
                                             </form>
                                         </td>
                                     </template>
+                                    @endif
 
                                 </tr>
                             @endforeach

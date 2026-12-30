@@ -477,11 +477,14 @@ class LeaveController extends Controller
     }
 
     /**
-     * Menu: KELOLA SALDO CUTI (Admin / Kasubag)
+     * Menu: KELOLA SALDO CUTI (Admin / Kasubag / Operator / Pimpinan)
      */
     public function manageBalances(Request $request)
     {
-        if (!in_array(auth()->user()->role, ['Admin', 'Kasubag', 'Pimpinan', 'Operator'])) {
+        $currentUser = auth()->user();
+        $canEditBalances = $this->canEditBalances($currentUser);
+
+        if (!$canEditBalances && $currentUser?->role !== 'Pimpinan') {
             abort(403, 'Akses Ditolak.');
         }
 
@@ -493,29 +496,48 @@ class LeaveController extends Controller
             $balances[$u->id] = LeaveBalance::getOrCreateForUser($u, $year);
         }
 
-        return view('leaves.balances', compact('users', 'balances', 'year'));
+        return view('leaves.balances', compact('users', 'balances', 'year', 'canEditBalances'));
     }
 
     /**
-     * Update Saldo Cuti Manual oleh Admin
+     * Update Saldo Cuti Manual oleh Admin / Kasubag / Operator
      */
     public function updateBalance(Request $request, $id)
     {
-        if (!in_array(auth()->user()->role, ['Admin', 'Kasubag'])) {
+        if (!$this->canEditBalances(auth()->user())) {
             abort(403, 'Akses Ditolak.');
         }
 
+        $validated = $request->validate([
+            'initial_quota' => 'required|integer|min:0|max:12',
+            'used_quota' => 'required|integer|min:0|max:12',
+            'remaining_quota' => 'required|integer|min:0|max:12',
+            'remaining_n1' => 'required|integer|min:0|max:12',
+            'remaining_n2' => 'required|integer|min:0|max:12',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
         $balance = LeaveBalance::findOrFail($id);
-        $balance->update($request->only([
-            'initial_quota',
-            'used_quota',
-            'remaining_quota',
-            'remaining_n1',
-            'remaining_n2',
-            'notes',
-        ]));
+        $balance->update($validated);
 
         return back()->with('success', 'Saldo cuti pegawai berhasil diperbarui.');
+    }
+
+    private function canEditBalances(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (in_array($user->role, ['Admin', 'Kasubag', 'Operator'])) {
+            return true;
+        }
+
+        try {
+            return $user->hasPermissionTo('manage_leave_balances');
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
