@@ -640,10 +640,11 @@
 
     <!-- MODAL: EDIT MEETING -->
     <div id="editMeetingModal" class="fixed inset-0 bg-sipega-navy/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl p-10 border-t-[10px] border-sipega-navy">
+        <div class="bg-white rounded-[2.5rem] w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl p-8 md:p-10 border-t-[10px] border-sipega-navy">
             <h3 class="text-2xl font-black text-sipega-navy mb-6 italic uppercase tracking-tighter">✏️ Edit Kegiatan SIPEGA</h3>
             <form id="editMeetingForm" method="POST" class="space-y-6">
                 @csrf @method('PUT')
+                <input type="hidden" name="sync_participants" value="1">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-1">
                         <label class="text-[9px] font-black uppercase text-gray-400">Judul Kegiatan</label>
@@ -705,9 +706,47 @@
                         <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[8px] font-black text-sipega-orange uppercase">Meter</span>
                     </div>
                 </div>
+                <!-- Target Peserta Pilihan (Edit) -->
+                <div class="bg-gray-50/70 p-5 rounded-3xl border border-gray-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <label class="text-[10px] font-black uppercase text-sipega-navy tracking-widest">🎯 Target Undangan Peserta:</label>
+                        <span id="edit_selected_count" class="hidden text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full bg-orange-100 text-sipega-orange">0 dipilih</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <label class="relative flex items-center justify-center p-3.5 border-2 rounded-2xl cursor-pointer transition-all hover:bg-white" id="edit_label_all">
+                            <input type="radio" name="target_type" value="All" id="edit_target_all" class="hidden" onchange="toggleEditUserSelection('All')">
+                            <span class="text-xs font-black uppercase text-gray-500">Seluruh Pegawai</span>
+                        </label>
+                        <label class="relative flex items-center justify-center p-3.5 border-2 rounded-2xl cursor-pointer transition-all hover:bg-white" id="edit_label_specific">
+                            <input type="radio" name="target_type" value="Specific" id="edit_target_specific" class="hidden" onchange="toggleEditUserSelection('Specific')">
+                            <span class="text-xs font-black uppercase text-gray-500">Undangan Tertentu</span>
+                        </label>
+                    </div>
+
+                    <div id="edit_user_selection_area" class="hidden space-y-2.5 bg-white p-4 rounded-2xl border border-gray-100 shadow-inner">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="edit_user_search" placeholder="Cari nama / jabatan pegawai..." oninput="filterEditUsers(this.value)" class="flex-1 min-w-[160px] border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:border-sipega-orange focus:ring-0">
+                            <button type="button" onclick="setAllEditUsers(true)" class="px-2.5 py-2 bg-gray-100 hover:bg-gray-200 text-sipega-navy rounded-xl text-[9px] font-black uppercase cursor-pointer">Pilih Semua</button>
+                            <button type="button" onclick="setAllEditUsers(false)" class="px-2.5 py-2 bg-gray-100 hover:bg-rose-100 text-gray-600 hover:text-rose-700 rounded-xl text-[9px] font-black uppercase cursor-pointer">Reset</button>
+                        </div>
+                        <div class="max-h-52 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-2 pr-1" id="edit_user_checkbox_list">
+                            @foreach($allUsers as $u)
+                            <label class="edit-user-item flex items-center gap-2.5 p-2.5 bg-gray-50 rounded-xl hover:bg-orange-50 cursor-pointer transition-colors border border-transparent hover:border-orange-200" data-search="{{ mb_strtolower($u->name . ' ' . ($u->position ?? '')) }}">
+                                <input type="checkbox" name="user_ids[]" value="{{ $u->id }}" class="edit-user-checkbox rounded text-sipega-orange focus:ring-sipega-orange" onchange="updateEditSelectedCount()">
+                                <div class="flex flex-col min-w-0">
+                                    <span class="text-[11px] font-black text-sipega-navy uppercase leading-tight truncate">{{ $u->name }}</span>
+                                    <span class="text-[9px] font-bold text-gray-400 truncate">{{ $u->position ?? 'Pegawai SIPEGA' }}</span>
+                                </div>
+                            </label>
+                            @endforeach
+                        </div>
+                        <p class="text-[9px] font-bold text-gray-400">* Peserta yang sudah presensi atau memiliki status persetujuan tidak akan terhapus otomatis.</p>
+                    </div>
+                </div>
+
                 <div class="flex gap-3">
-                    <button type="button" onclick="closeEditModal()" class="flex-1 bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition uppercase tracking-widest text-[10px]">BATAL</button>
-                    <button type="submit" class="flex-2 bg-sipega-navy text-white font-black py-4 rounded-2xl shadow-xl hover:bg-black transition uppercase tracking-widest text-[10px]">SIMPAN PERUBAHAN 🏁</button>
+                    <button type="button" onclick="closeEditModal()" class="flex-1 bg-gray-100 text-gray-500 font-black py-4 rounded-2xl hover:bg-gray-200 transition uppercase tracking-widest text-[10px] cursor-pointer">BATAL</button>
+                    <button type="submit" class="flex-[2] bg-sipega-navy text-white font-black py-4 rounded-2xl shadow-xl hover:bg-black transition uppercase tracking-widest text-[10px] cursor-pointer">SIMPAN PERUBAHAN 🏁</button>
                 </div>
             </form>
         </div>
@@ -938,6 +977,26 @@
             document.getElementById('edit_lng').value = meeting.gps_lng || '';
             document.getElementById('edit_radius').value = meeting.geofence_radius || 100;
             toggleEditMeetingMode(meetingMode);
+
+            // Sync target undangan peserta & centang pegawai yang sudah diundang
+            const targetType = (meeting.target_type || 'All').toLowerCase() === 'specific' ? 'Specific' : 'All';
+            const radioAll = document.getElementById('edit_target_all');
+            const radioSpecific = document.getElementById('edit_target_specific');
+            if (radioAll && radioSpecific) {
+                radioAll.checked = (targetType === 'All');
+                radioSpecific.checked = (targetType === 'Specific');
+            }
+            const invitedIds = new Set((meeting.participants || []).map(p => Number(p.user_id)));
+            document.querySelectorAll('.edit-user-checkbox').forEach(cb => {
+                cb.checked = invitedIds.has(Number(cb.value));
+            });
+            const searchInput = document.getElementById('edit_user_search');
+            if (searchInput) {
+                searchInput.value = '';
+                filterEditUsers('');
+            }
+            updateEditSelectedCount();
+            toggleEditUserSelection(targetType);
             
             document.getElementById('editMeetingModal').classList.remove('hidden');
             console.log('SIPEGA: Modal Edit berhasil ditampilkan.');
@@ -993,6 +1052,52 @@
                 labelSpecific.classList.remove('border-sipega-orange', 'bg-orange-50/20');
                 labelSpecific.querySelector('span').classList.remove('text-sipega-orange');
             }
+        }
+
+        function toggleEditUserSelection(type) {
+            const area = document.getElementById('edit_user_selection_area');
+            const countBadge = document.getElementById('edit_selected_count');
+            const labelAll = document.getElementById('edit_label_all');
+            const labelSpecific = document.getElementById('edit_label_specific');
+            if (!area || !labelAll || !labelSpecific) return;
+
+            const isSpecific = type === 'Specific';
+            area.classList.toggle('hidden', !isSpecific);
+            if (countBadge) countBadge.classList.toggle('hidden', !isSpecific);
+
+            labelSpecific.classList.toggle('border-sipega-orange', isSpecific);
+            labelSpecific.classList.toggle('bg-orange-50/30', isSpecific);
+            labelSpecific.querySelector('span').classList.toggle('text-sipega-orange', isSpecific);
+            labelSpecific.querySelector('span').classList.toggle('text-gray-500', !isSpecific);
+
+            labelAll.classList.toggle('border-sipega-orange', !isSpecific);
+            labelAll.classList.toggle('bg-orange-50/30', !isSpecific);
+            labelAll.querySelector('span').classList.toggle('text-sipega-orange', !isSpecific);
+            labelAll.querySelector('span').classList.toggle('text-gray-500', isSpecific);
+        }
+
+        function filterEditUsers(keyword) {
+            const q = (keyword || '').toLowerCase().trim();
+            document.querySelectorAll('#edit_user_checkbox_list .edit-user-item').forEach(item => {
+                const hay = item.dataset.search || '';
+                item.classList.toggle('hidden', q !== '' && !hay.includes(q));
+            });
+        }
+
+        function setAllEditUsers(checked) {
+            document.querySelectorAll('#edit_user_checkbox_list .edit-user-item').forEach(item => {
+                if (item.classList.contains('hidden')) return;
+                const cb = item.querySelector('.edit-user-checkbox');
+                if (cb) cb.checked = checked;
+            });
+            updateEditSelectedCount();
+        }
+
+        function updateEditSelectedCount() {
+            const countBadge = document.getElementById('edit_selected_count');
+            if (!countBadge) return;
+            const total = document.querySelectorAll('.edit-user-checkbox:checked').length;
+            countBadge.innerText = `${total} dipilih`;
         }
 
         function toggleMeetingMode(mode) {

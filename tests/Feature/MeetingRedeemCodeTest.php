@@ -313,4 +313,96 @@ class MeetingRedeemCodeTest extends TestCase
             'device_id' => 'DEV-001',
         ])->assertStatus(403);
     }
+
+    public function test_update_syncs_target_type_and_preserves_attended_participants(): void
+    {
+        $admin = $this->makeUser('Admin');
+        $attendedUser = $this->makeUser('Pegawai');
+        $removedUser = $this->makeUser('Pegawai');
+        $addedUser = $this->makeUser('Pegawai');
+
+        $meeting = Meeting::create([
+            'title' => 'Edit Undangan',
+            'target_type' => 'Specific',
+            'mode' => 'hybrid',
+            'date' => '2026-12-30',
+            'start_time' => '09:00:00',
+            'location_name' => 'Aula',
+            'redeem_code' => 'EDIT7777',
+            'agenda' => 'Test',
+            'is_active' => true,
+        ]);
+
+        // Peserta sudah hadir (harus tetap aman meski tidak dicentang)
+        MeetingParticipant::create([
+            'meeting_id' => $meeting->id,
+            'user_id' => $attendedUser->id,
+            'status' => 'Hadir',
+            'is_mandatory' => true,
+        ]);
+        MeetingLog::create([
+            'meeting_id' => $meeting->id,
+            'user_id' => $attendedUser->id,
+            'check_in_time' => now('Asia/Makassar'),
+            'is_valid' => true,
+            'attendance_mode' => 'daring',
+        ]);
+
+        // Peserta undangan murni (boleh terhapus jika tidak dicentang)
+        MeetingParticipant::create([
+            'meeting_id' => $meeting->id,
+            'user_id' => $removedUser->id,
+            'status' => 'Undangan',
+            'approval_status' => 'none',
+            'is_mandatory' => true,
+        ]);
+
+        // Update: hanya centang addedUser
+        $this->actingAs($admin)->put(route('admin.meetings.update', $meeting->id), [
+            'title' => 'Edit Undangan',
+            'date' => '2026-12-30',
+            'start_time' => '09:00',
+            'mode' => 'hybrid',
+            'location_name' => 'Aula',
+            'agenda' => 'Test',
+            'target_type' => 'Specific',
+            'sync_participants' => '1',
+            'user_ids' => [$addedUser->id],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('meeting_participants', [
+            'meeting_id' => $meeting->id,
+            'user_id' => $addedUser->id,
+            'status' => 'Undangan',
+        ]);
+        $this->assertDatabaseMissing('meeting_participants', [
+            'meeting_id' => $meeting->id,
+            'user_id' => $removedUser->id,
+        ]);
+        $this->assertDatabaseHas('meeting_participants', [
+            'meeting_id' => $meeting->id,
+            'user_id' => $attendedUser->id,
+            'status' => 'Hadir',
+        ]);
+
+        // Pindah ke All tidak menghapus histori peserta hadir
+        $this->actingAs($admin)->put(route('admin.meetings.update', $meeting->id), [
+            'title' => 'Edit Undangan',
+            'date' => '2026-12-30',
+            'start_time' => '09:00',
+            'mode' => 'hybrid',
+            'location_name' => 'Aula',
+            'agenda' => 'Test',
+            'target_type' => 'All',
+            'sync_participants' => '1',
+        ])->assertRedirect();
+
+        $meeting->refresh();
+        $this->assertSame('All', $meeting->target_type);
+        $this->assertDatabaseHas('meeting_participants', [
+            'meeting_id' => $meeting->id,
+            'user_id' => $attendedUser->id,
+            'status' => 'Hadir',
+        ]);
+    }
 }

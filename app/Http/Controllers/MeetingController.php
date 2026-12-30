@@ -810,6 +810,9 @@ class MeetingController extends Controller
         $request->validate([
             'mode' => 'nullable|in:luring,daring,hybrid',
             'meeting_link' => 'nullable|url|max:500',
+            'target_type' => 'nullable|in:All,Specific',
+            'user_ids' => 'nullable|array',
+            'user_ids.*' => 'integer|exists:users,id',
         ]);
 
         $data = $request->only([
@@ -874,6 +877,55 @@ class MeetingController extends Controller
         }
 
         $meeting->update($data);
+
+        // Sinkronisasi daftar undangan peserta jika dikirim dari form edit
+        if ($request->boolean('sync_participants') && ($data['target_type'] ?? null) === 'Specific') {
+            $selectedIds = collect($request->input('user_ids', []))
+                ->map(fn ($uid) => (int) $uid)
+                ->unique()
+                ->values()
+                ->all();
+
+            $existingParticipants = MeetingParticipant::where('meeting_id', $meeting->id)
+                ->get()
+                ->keyBy('user_id');
+            $loggedUserIds = MeetingLog::where('meeting_id', $meeting->id)
+                ->pluck('user_id')
+                ->map(fn ($uid) => (int) $uid)
+                ->all();
+
+            $newlyAddedIds = [];
+            foreach ($selectedIds as $uid) {
+                if (!$existingParticipants->has($uid)) {
+                    MeetingParticipant::create([
+                        'meeting_id' => $meeting->id,
+                        'user_id' => $uid,
+                        'status' => 'Undangan',
+                        'is_mandatory' => true,
+                    ]);
+                    $newlyAddedIds[] = $uid;
+                }
+            }
+
+            // Hapus undangan lama yang tidak dicentang, namun lindungi peserta yang sudah hadir / punya status persetujuan
+            foreach ($existingParticipants as $uid => $participant) {
+                $uidInt = (int) $uid;
+                $isUnattendedInvitation = $participant->status === 'Undangan'
+                    && ($participant->approval_status ?? 'none') === 'none'
+                    && !in_array($uidInt, $loggedUserIds, true);
+
+                if ($isUnattendedInvitation && !in_array($uidInt, $selectedIds, true)) {
+                    $participant->delete();
+                }
+            }
+
+            if (!empty($newlyAddedIds)) {
+                try {
+                    (new \App\Services\NotificationService())->notifyMeetingInvitation($meeting, $newlyAddedIds);
+                } catch (\Throwable $e) {}
+            }
+        }
+
         return back()->with('success', 'Data diperbarui.');
     }
 
