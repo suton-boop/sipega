@@ -1298,6 +1298,27 @@ class MeetingController extends Controller
     }
 
     /**
+     * Hapus kegiatan (rapat / apel / upacara) beserta log dan daftar pesertanya.
+     */
+    public function destroy($id)
+    {
+        $user = auth()->user();
+        if (!$user || $user->role !== 'Admin') {
+            abort(403, 'Hanya Admin yang dapat menghapus kegiatan.');
+        }
+
+        $meeting = Meeting::findOrFail($id);
+        $title = $meeting->title;
+        $label = $meeting->isApelOrUpacara() ? $meeting->categoryLabel() : 'Kegiatan';
+
+        $meeting->logs()->delete();
+        $meeting->participants()->delete();
+        $meeting->delete();
+
+        return back()->with('success', "{$label} \"{$title}\" berhasil dihapus.");
+    }
+
+    /**
      * Baru: Print QR Code Absensi
      */
     public function printQr($id)

@@ -277,4 +277,41 @@ class ApelUpacaraAttendanceTest extends TestCase
         $latePerf = $perfService->calculateForUser($lateAttendee, '2026-12-28');
         $this->assertSame(30.0, (float) $latePerf['breakdown']['task']);
     }
+
+    public function test_admin_can_delete_apel_or_meeting_and_non_admin_is_forbidden(): void
+    {
+        $admin = $this->makeUser('Admin');
+        $operator = $this->makeUser('Operator');
+
+        $apel = Meeting::create([
+            'title' => 'Apel Untuk Dihapus',
+            'category' => Meeting::CATEGORY_APEL,
+            'target_type' => 'All',
+            'mode' => Meeting::MODE_LURING,
+            'date' => '2026-12-31',
+            'start_time' => '07:30:00',
+            'location_name' => 'Lapangan Utama',
+            'is_active' => true,
+        ]);
+
+        \App\Models\MeetingParticipant::create([
+            'meeting_id' => $apel->id,
+            'user_id' => $operator->id,
+            'status' => 'Hadir',
+            'is_mandatory' => true,
+        ]);
+
+        // Non-Admin ditolak 403
+        $this->actingAs($operator)->delete(route('admin.meetings.destroy', $apel->id))
+            ->assertStatus(403);
+        $this->assertDatabaseHas('meetings', ['id' => $apel->id]);
+
+        // Admin berhasil menghapus beserta peserta terkait
+        $this->actingAs($admin)->delete(route('admin.meetings.destroy', $apel->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('meetings', ['id' => $apel->id]);
+        $this->assertDatabaseMissing('meeting_participants', ['meeting_id' => $apel->id]);
+    }
 }
