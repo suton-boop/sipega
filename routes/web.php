@@ -227,8 +227,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/export/pdf/payment-list', [TukinController::class, 'downloadPaymentList'])->name('download_payment_list');
     });
 
-    // SISTEM PRESENSI (Antarmuka Rapat & Kedisiplinan)
+    // SISTEM PRESENSI (Antarmuka Rapat, Apel/Upacara & Kedisiplinan)
     Route::get('/attendance', [MeetingController::class, 'index'])->name('attendance.index');
+    Route::get('/presensi/apel-upacara', [MeetingController::class, 'apelIndex'])->name('attendance.apel');
     Route::post('/attendance/check-in', [MeetingController::class, 'checkIn'])->name('attendance.check-in');
     Route::post('/attendance/redeem-code', [MeetingController::class, 'redeemCode'])->name('attendance.redeem-code');
     Route::get('/presensi/harian', [AttendanceController::class, 'daily'])->name('attendance.daily');
@@ -256,6 +257,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Custom Meeting Routes (Sync with View Names)
         Route::get('/meetings/{id}/qr', [MeetingController::class, 'showQr'])->name('meetings.qr');
         Route::get('/meetings/{id}/print-qr', [MeetingController::class, 'printQr'])->name('meetings.print-qr');
+        Route::post('/meetings/{id}/duplicate-today', [MeetingController::class, 'duplicateForToday'])->name('meetings.duplicate-today');
         Route::post('/meetings/{id}/redeem-code/rotate', [MeetingController::class, 'rotateRedeemCode'])->name('meetings.redeem-code.rotate');
         Route::post('/meetings/{id}/minutes', [MeetingController::class, 'updateMinutes'])->name('meetings.minutes');
         Route::post('/meetings/{id}/participants/submit-status', [MeetingController::class, 'submitParticipantStatuses'])->name('meetings.participants.submit');

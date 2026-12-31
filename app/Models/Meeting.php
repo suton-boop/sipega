@@ -5,9 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 
-#[Fillable(['title', 'target_type', 'mode', 'is_pleno', 'date', 'start_time', 'open_time', 'close_time', 'location_name', 'meeting_link', 'gps_lat', 'gps_lng', 'geofence_radius', 'current_qr_token', 'redeem_code', 'redeem_expires_at', 'agenda', 'minutes_text', 'minutes_file_path', 'created_by', 'is_active'])]
+#[Fillable(['title', 'category', 'target_type', 'mode', 'is_pleno', 'date', 'start_time', 'open_time', 'close_time', 'location_name', 'meeting_link', 'gps_lat', 'gps_lng', 'geofence_radius', 'current_qr_token', 'redeem_code', 'redeem_expires_at', 'agenda', 'minutes_text', 'minutes_file_path', 'created_by', 'is_active'])]
 class Meeting extends Model
 {
+    public const CATEGORY_RAPAT = 'rapat';
+    public const CATEGORY_APEL = 'apel';
+    public const CATEGORY_UPACARA = 'upacara';
+
+    public const CATEGORIES = [
+        self::CATEGORY_RAPAT,
+        self::CATEGORY_APEL,
+        self::CATEGORY_UPACARA,
+    ];
+
     public const MODE_LURING = 'luring';
     public const MODE_DARING = 'daring';
     public const MODE_HYBRID = 'hybrid';
@@ -40,6 +50,20 @@ class Meeting extends Model
     public function supportsRedeemCode(): bool
     {
         return in_array(strtolower((string) $this->mode), [self::MODE_DARING, self::MODE_HYBRID], true);
+    }
+
+    public function categoryLabel(): string
+    {
+        return match (strtolower((string) $this->category)) {
+            self::CATEGORY_APEL => 'Apel',
+            self::CATEGORY_UPACARA => 'Upacara',
+            default => 'Rapat / Kegiatan',
+        };
+    }
+
+    public function isApelOrUpacara(): bool
+    {
+        return in_array(strtolower((string) $this->category), [self::CATEGORY_APEL, self::CATEGORY_UPACARA], true);
     }
 
     public function modeLabel(): string

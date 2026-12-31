@@ -86,11 +86,12 @@ class Setting extends Model
             'menu_presensi' => [
                 'label' => '04. Presensi',
                 'icon' => '⏱️',
-                'desc' => 'Presensi harian, log presensi, presensi rapat / kegiatan, dan rekapitulasi presensi',
+                'desc' => 'Presensi harian, log presensi, presensi rapat / kegiatan, daftar hadir apel / upacara, dan rekapitulasi presensi',
                 'submenus' => [
                     'submenu_presensi_harian' => ['label' => 'Presensi Harian', 'route' => 'attendance.daily', 'tag' => 'HARIAN'],
                     'submenu_presensi_log' => ['label' => 'Log Presensi', 'route' => 'attendance.log', 'tag' => 'LOG'],
                     'submenu_presensi_meeting' => ['label' => 'Presensi Rapat / Kegiatan', 'route' => 'attendance.index', 'tag' => 'KEGIATAN'],
+                    'submenu_presensi_apel' => ['label' => 'Daftar Hadir Apel / Upacara', 'route' => 'attendance.apel', 'tag' => 'APEL'],
                     'submenu_presensi_rekap' => ['label' => 'Rekapitulasi Presensi', 'route' => 'attendance.summary', 'tag' => 'REKAP'],
                 ]
             ],

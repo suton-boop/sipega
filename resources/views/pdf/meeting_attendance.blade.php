@@ -96,7 +96,14 @@
     @endif
 
     <div class="header">
-        <div class="title">DAFTAR HADIR</div>
+        @php
+            $docHeading = match (strtolower((string) ($meeting->category ?? 'rapat'))) {
+                'apel' => 'DAFTAR HADIR APEL',
+                'upacara' => 'DAFTAR HADIR UPACARA',
+                default => 'DAFTAR HADIR',
+            };
+        @endphp
+        <div class="title">{{ $docHeading }}</div>
         <div class="meta-title">{{ $meeting->title }}</div>
         <div class="meta">
             Tanggal: {{ \Carbon\Carbon::parse($meeting->date)->translatedFormat('l, d F Y') }} 
@@ -116,6 +123,9 @@
             <strong>Rekap:</strong>
             Undangan: <strong>{{ $summary['counts']['invited'] }}</strong> |
             Hadir: <strong style="color: #15803d;">{{ $summary['counts']['hadir'] }}</strong> |
+            @if(($summary['counts']['dl'] ?? 0) > 0)
+                Dinas Luar (DL): <strong style="color: #0369a1;">{{ $summary['counts']['dl'] }}</strong> |
+            @endif
             Izin: <strong style="color: #1d4ed8;">{{ $summary['counts']['izin'] }}</strong> |
             Tanpa Keterangan: <strong style="color: #b91c1c;">{{ $summary['counts']['alpa'] }}</strong> |
             Belum Ditetapkan: <strong>{{ $summary['counts']['unmarked'] }}</strong>
@@ -140,6 +150,7 @@
                     @php
                         $statusColor = match($row->status) {
                             'Hadir' => '#15803d',
+                            'Dinas Luar' => '#0369a1',
                             'Izin' => '#1d4ed8',
                             'Tanpa Keterangan' => '#b91c1c',
                             default => '#6b7280',

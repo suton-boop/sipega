@@ -603,7 +603,8 @@ class PerformanceService
 
             if ($hasValidLog || $participantStatus === 'hadir') {
                 $attendedMeetings->push($meeting);
-                if ($participant && $participant->discipline_score !== null && (float) $participant->discipline_score < 100.0) {
+                $isApelUpacara = method_exists($meeting, 'isApelOrUpacara') && $meeting->isApelOrUpacara();
+                if (!$isApelUpacara && $participant && $participant->discipline_score !== null && (float) $participant->discipline_score < 100.0) {
                     $disc = max(0.0, min(100.0, (float) $participant->discipline_score));
                     $disciplinePenalty += round(((100.0 - $disc) / 100.0) * 3.0, 2);
                 }

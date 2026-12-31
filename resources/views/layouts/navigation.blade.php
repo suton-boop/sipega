@@ -279,12 +279,12 @@
                     </x-dropdown>
                     @endif
 
-                    <!-- 04. PRESENSI (4 Submenu) -->
+                    <!-- 04. PRESENSI (5 Submenu) -->
                     @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
                     <x-dropdown align="left" width="64">
                         <x-slot name="trigger">
-                            <button data-nav-active="{{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.summary', 'admin.meetings.*') ? 'true' : 'false' }}"
-                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.summary', 'admin.meetings.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
+                            <button data-nav-active="{{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.apel', 'attendance.summary', 'admin.meetings.*') ? 'true' : 'false' }}"
+                                    class="glass-pill-btn inline-flex items-center focus:outline-none whitespace-nowrap {{ request()->routeIs('attendance.daily', 'attendance.log', 'attendance.index', 'attendance.apel', 'attendance.summary', 'admin.meetings.*') ? 'text-white' : 'text-slate-200/80 hover:text-white' }}">
                                 <span>Presensi</span>
                                 <svg class="ms-1 h-3 w-3 opacity-55" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                             </button>
@@ -302,6 +302,12 @@
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
                             <x-dropdown-link :href="route('attendance.index')" class="text-[11px] font-bold py-2">Presensi Rapat / Kegiatan</x-dropdown-link>
+                            @endif
+                            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_apel', 'menu_presensi'))
+                            <x-dropdown-link :href="route('attendance.apel')" class="text-[11px] font-bold py-2 text-sipega-navy hover:bg-orange-50 flex items-center justify-between">
+                                <span>Daftar Hadir Apel / Upacara</span>
+                                <span class="text-[8px] bg-sipega-orange text-white px-1.5 py-0.5 rounded font-black">APEL</span>
+                            </x-dropdown-link>
                             @endif
                             @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_rekap', 'menu_presensi'))
                             <x-dropdown-link :href="route('attendance.summary')" class="text-[11px] font-bold py-2 border-t border-gray-50">Rekapitulasi Presensi</x-dropdown-link>
@@ -850,7 +856,7 @@
             @endif
             @endif
 
-            <!-- 04: PRESENSI (4 Submenu) -->
+            <!-- 04: PRESENSI (5 Submenu) -->
             @if(\App\Models\Setting::isMenuEnabled('menu_presensi'))
             <div class="px-6 py-3.5 text-[9px] font-black text-sky-800 bg-sky-50 uppercase tracking-[0.2em] border-y border-sky-200/50 flex items-center justify-between mt-2">
                 <span class="flex items-center gap-1.5">
@@ -871,6 +877,11 @@
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_meeting', 'menu_presensi'))
             <x-responsive-nav-link :href="route('attendance.index')" :active="request()->routeIs('attendance.index')" class="text-xs font-medium py-2.5 ps-8">
                 {{ __('Presensi Rapat / Kegiatan') }}
+            </x-responsive-nav-link>
+            @endif
+            @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_apel', 'menu_presensi'))
+            <x-responsive-nav-link :href="route('attendance.apel')" :active="request()->routeIs('attendance.apel')" class="text-xs font-semibold py-2.5 ps-8 text-sipega-orange">
+                {{ __('Daftar Hadir Apel / Upacara') }}
             </x-responsive-nav-link>
             @endif
             @if(\App\Models\Setting::isSubmenuEnabled('submenu_presensi_rekap', 'menu_presensi'))

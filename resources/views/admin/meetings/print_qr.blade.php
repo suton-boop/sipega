@@ -90,8 +90,15 @@
 </head>
 <body>
     <div class="container">
+        @php
+            $printLabel = match (strtolower((string) ($meeting->category ?? 'rapat'))) {
+                'apel' => 'Presensi Kehadiran Apel',
+                'upacara' => 'Presensi Kehadiran Upacara',
+                default => 'Presensi Kehadiran Rapat',
+            };
+        @endphp
         <div class="header-logo">SI<span>PEGA</span></div>
-        <div class="meeting-info">Presensi Kehadiran Rapat</div>
+        <div class="meeting-info">{{ $printLabel }}</div>
         <h1 class="meeting-title">{{ $meeting->title }}</h1>
         <div class="meeting-info">
             📅 {{ \Carbon\Carbon::parse($meeting->date)->format('d F Y') }} <br>

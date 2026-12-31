@@ -12,6 +12,13 @@ use Carbon\Carbon;
 
 class MeetingController extends Controller
 {
+    private array $dlUsersCache = [];
+
+    private function isCommitteeUser($user): bool
+    {
+        return $user && in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']);
+    }
+
     /**
      * Daftar Hadir Kegiatan (SIPEGA-Presence)
      */
@@ -19,18 +26,25 @@ class MeetingController extends Controller
     {
         $user = auth()->user();
         $myMeetings = MeetingLog::with('meeting')->where('user_id', $user->id)->latest()->get();
-        $isCommittee = in_array($user->role, ['Admin', 'Pimpinan', 'Kasubag', 'Operator']);
+        $isCommittee = $this->isCommitteeUser($user);
         $canApproveParticipants = $user->isPimpinanOrAdmin();
 
         $relations = ['logs.user', 'participants.user', 'participants.submitter', 'participants.approver'];
+        $baseQuery = Meeting::with($relations)
+            ->where(function ($q) {
+                $q->where('category', Meeting::CATEGORY_RAPAT)->orWhereNull('category');
+            });
+
         if ($isCommittee) {
-            $availableMeetings = Meeting::with($relations)->latest()->get();
+            $availableMeetings = $baseQuery->latest()->get();
         } else {
             // Tampilkan rapat di mana pegawai diundang ATAU rapat yang ditujukan untuk SEMUA
             $invitedMeetingIds = MeetingParticipant::where('user_id', $user->id)->pluck('meeting_id');
-            $availableMeetings = Meeting::with($relations)
-                ->whereIn('id', $invitedMeetingIds)
-                ->orWhere('target_type', 'All')
+            $availableMeetings = $baseQuery
+                ->where(function ($q) use ($invitedMeetingIds) {
+                    $q->whereIn('id', $invitedMeetingIds)
+                        ->orWhere('target_type', 'All');
+                })
                 ->latest()
                 ->get();
         }
@@ -62,6 +76,205 @@ class MeetingController extends Controller
     }
 
     /**
+     * Daftar Hadir Apel atau Upacara (pembuatan cepat 1-klik untuk petugas)
+     */
+    public function apelIndex()
+    {
+        $user = auth()->user();
+        $isCommittee = $this->isCommitteeUser($user);
+        $canApproveParticipants = $user->isPimpinanOrAdmin();
+
+        $relations = ['logs.user', 'participants.user', 'participants.submitter', 'participants.approver'];
+        $baseQuery = Meeting::with($relations)
+            ->whereIn('category', [Meeting::CATEGORY_APEL, Meeting::CATEGORY_UPACARA]);
+
+        if ($isCommittee) {
+            $availableMeetings = $baseQuery->orderByDesc('date')->orderByDesc('id')->get();
+        } else {
+            $invitedMeetingIds = MeetingParticipant::where('user_id', $user->id)->pluck('meeting_id');
+            $availableMeetings = $baseQuery
+                ->where(function ($q) use ($invitedMeetingIds) {
+                    $q->whereIn('id', $invitedMeetingIds)
+                        ->orWhere('target_type', 'All');
+                })
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get();
+        }
+
+        $locations = \App\Models\Location::orderBy('name', 'asc')->get();
+        $allUsers = \App\Models\User::where('is_active', true)->orderBy('name', 'asc')->get();
+
+        $meetingSummaries = [];
+        $totalPendingApprovals = 0;
+        if ($isCommittee) {
+            foreach ($availableMeetings as $meeting) {
+                $summary = $this->buildMeetingAttendanceSummary($meeting, $allUsers);
+                $meetingSummaries[$meeting->id] = $summary;
+                $totalPendingApprovals += $summary['counts']['pending_approval'];
+            }
+        }
+
+        Carbon::setLocale('id');
+        $today = now('Asia/Makassar');
+        $todayDate = $today->toDateString();
+        $todayLabel = $today->translatedFormat('l, d F Y');
+
+        $lastApel = Meeting::whereIn('category', [Meeting::CATEGORY_APEL, Meeting::CATEGORY_UPACARA])
+            ->latest('id')
+            ->first();
+
+        $defaultLocation = null;
+        if ($lastApel && $lastApel->location_name && $locations->contains('name', $lastApel->location_name)) {
+            $defaultLocation = $locations->firstWhere('name', $lastApel->location_name);
+        }
+        if (!$defaultLocation) {
+            $defaultLocation = $locations->first(function ($loc) {
+                return (bool) preg_match('/lapangan|halaman|apel|upacara|plaza|kantor|bpmp/i', (string) $loc->name);
+            }) ?: $locations->first();
+        }
+
+        $defaultRadius = (int) ($lastApel?->geofence_radius ?: 150);
+
+        $presets = [
+            [
+                'key' => 'apel_pagi',
+                'icon' => '🌅',
+                'label' => 'Apel Pagi',
+                'sub' => '07:30 WITA • Rutin',
+                'category' => Meeting::CATEGORY_APEL,
+                'title' => 'Apel Pagi - ' . $todayLabel,
+                'start_time' => '07:30',
+                'open_time' => '07:00',
+                'close_time' => '08:15',
+                'agenda' => 'Pelaksanaan Apel Pagi rutin pegawai.',
+            ],
+            [
+                'key' => 'apel_sore',
+                'icon' => '🌇',
+                'label' => 'Apel Sore',
+                'sub' => '15:45 WITA • Rutin',
+                'category' => Meeting::CATEGORY_APEL,
+                'title' => 'Apel Sore - ' . $todayLabel,
+                'start_time' => '15:45',
+                'open_time' => '15:30',
+                'close_time' => '16:30',
+                'agenda' => 'Pelaksanaan Apel Sore rutin pegawai.',
+            ],
+            [
+                'key' => 'upacara_bendera',
+                'icon' => '🇮🇩',
+                'label' => 'Upacara Bendera',
+                'sub' => '07:30 WITA • Resmi',
+                'category' => Meeting::CATEGORY_UPACARA,
+                'title' => 'Upacara Bendera - ' . $todayLabel,
+                'start_time' => '07:30',
+                'open_time' => '06:45',
+                'close_time' => '08:30',
+                'agenda' => 'Pelaksanaan Upacara Bendera.',
+            ],
+            [
+                'key' => 'upacara_hari_besar',
+                'icon' => '🎖️',
+                'label' => 'Upacara Hari Besar',
+                'sub' => '07:30 WITA • Nasional',
+                'category' => Meeting::CATEGORY_UPACARA,
+                'title' => 'Upacara Peringatan Hari Besar - ' . $todayLabel,
+                'start_time' => '07:30',
+                'open_time' => '06:45',
+                'close_time' => '09:00',
+                'agenda' => 'Pelaksanaan Upacara Peringatan Hari Besar Nasional.',
+            ],
+        ];
+
+        $isAfternoon = (int) $today->format('H') >= 12;
+        $defaultPresetKey = $isAfternoon ? 'apel_sore' : 'apel_pagi';
+        $defaultPreset = collect($presets)->firstWhere('key', $defaultPresetKey) ?: $presets[0];
+
+        $lastCreatedMeeting = session('created_meeting_id')
+            ? $availableMeetings->firstWhere('id', (int) session('created_meeting_id'))
+            : null;
+
+        return view('attendance.apel', compact(
+            'availableMeetings',
+            'user',
+            'locations',
+            'allUsers',
+            'isCommittee',
+            'canApproveParticipants',
+            'meetingSummaries',
+            'totalPendingApprovals',
+            'todayDate',
+            'todayLabel',
+            'defaultLocation',
+            'defaultRadius',
+            'presets',
+            'defaultPreset',
+            'lastApel',
+            'lastCreatedMeeting'
+        ));
+    }
+
+    /**
+     * Ambil map user_id pegawai yang sedang Dinas Luar (DL / ST aktif) pada tanggal tertentu.
+     */
+    private function getDlUserIdsForDate(string $date): array
+    {
+        if (array_key_exists($date, $this->dlUsersCache)) {
+            return $this->dlUsersCache[$date];
+        }
+
+        $dlMap = [];
+
+        try {
+            $formalSTs = \App\Models\Letter::with('users')
+                ->where('type', 'ST')
+                ->where('status', 'Approved')
+                ->where(function ($q) use ($date) {
+                    $q->where(function ($sub) use ($date) {
+                        $sub->whereDate('date_start', '<=', $date)
+                            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$date]);
+                    })->orWhereHas('users', fn ($uq) => $uq->whereNotNull('letter_user.execution_dates_list'));
+                })
+                ->get();
+
+            foreach ($formalSTs as $st) {
+                foreach ($st->users as $u) {
+                    if (in_array($date, $st->getExecutionDatesForUser((int) $u->id), true)) {
+                        $dlMap[(int) $u->id] = true;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        try {
+            $quickSTs = \App\Models\AssignmentLetter::with('users:id')
+                ->whereDate('date', '<=', $date)
+                ->whereRaw('COALESCE(end_date, date) >= ?', [$date])
+                ->get();
+
+            foreach ($quickSTs as $qst) {
+                foreach ($qst->users as $u) {
+                    $dlMap[(int) $u->id] = true;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        try {
+            $dlLogUserIds = \App\Models\AttendanceLog::whereDate('date', $date)
+                ->whereRaw('UPPER(TRIM(status)) IN (?, ?, ?)', ['DL', 'TUGAS LUAR (ST)', 'DINAS LUAR'])
+                ->pluck('user_id');
+
+            foreach ($dlLogUserIds as $uid) {
+                $dlMap[(int) $uid] = true;
+            }
+        } catch (\Throwable $e) {}
+
+        $this->dlUsersCache[$date] = $dlMap;
+        return $dlMap;
+    }
+
+    /**
      * Susun daftar lengkap peserta undangan (sudah scan/hadir vs belum hadir) untuk panitia & pimpinan.
      */
     private function buildMeetingAttendanceSummary(Meeting $meeting, $allUsers): array
@@ -70,6 +283,8 @@ class MeetingController extends Controller
 
         $logsByUser = $meeting->logs->keyBy('user_id');
         $participantsByUser = $meeting->participants->keyBy('user_id');
+        $meetingDateStr = Carbon::parse($meeting->date)->format('Y-m-d');
+        $dlUserMap = $this->getDlUserIdsForDate($meetingDateStr);
 
         $invitedMap = collect();
         $isAllTarget = strtolower((string) $meeting->target_type) === 'all';
@@ -97,6 +312,7 @@ class MeetingController extends Controller
             'invited' => 0,
             'hadir' => 0,
             'izin' => 0,
+            'dl' => 0,
             'alpa' => 0,
             'unmarked' => 0,
             'pending_approval' => 0,
@@ -109,6 +325,13 @@ class MeetingController extends Controller
             $hasScanned = $log !== null && $log->is_valid !== false;
             $status = $hasScanned ? 'Hadir' : ($participant->status ?? 'Undangan');
             $approvalStatus = $participant->approval_status ?? 'none';
+            $isDl = !$hasScanned && !empty($dlUserMap[(int) $userId]);
+            $remark = $participant->remark ?? null;
+
+            if ($isDl && $status === 'Undangan') {
+                $status = 'Dinas Luar';
+                $remark = $remark ?: 'Dinas Luar (DL / ST aktif)';
+            }
 
             $row = (object) [
                 'user_id' => $userId,
@@ -117,10 +340,11 @@ class MeetingController extends Controller
                 'attendance_mode' => $log ? ($log->attendance_mode ?? 'luring') : null,
                 'participant' => $participant,
                 'has_scanned' => $hasScanned,
+                'is_dl' => $isDl,
                 'status' => $status,
                 'proposed_status' => $participant->proposed_status ?? null,
                 'approval_status' => $approvalStatus,
-                'remark' => $participant->remark ?? null,
+                'remark' => $remark,
                 'submitter' => $participant->submitter ?? null,
                 'submitted_at' => $participant->submitted_at ?? null,
                 'approver' => $participant->approver ?? null,
@@ -135,13 +359,15 @@ class MeetingController extends Controller
                 $counts['hadir']++;
             } elseif ($status === 'Izin') {
                 $counts['izin']++;
+            } elseif ($status === 'Dinas Luar') {
+                $counts['dl']++;
             } elseif ($status === 'Tanpa Keterangan') {
                 $counts['alpa']++;
             } else {
                 $counts['unmarked']++;
             }
 
-            if (!$hasScanned) {
+            if (!$hasScanned && $status !== 'Dinas Luar') {
                 $absentRows->push($row);
                 $counts['absent_total']++;
             }
@@ -549,6 +775,12 @@ class MeetingController extends Controller
 
     private function calculateDisciplineScore(Meeting $meeting, Carbon $checkInTime): array
     {
+        // Untuk Apel & Upacara: selama presensi masih buka (sudah lolos cek open_time / close_time),
+        // pegawai tetap bisa absen dengan skor disiplin penuh (100 / tanpa potongan terlambat).
+        if ($meeting->isApelOrUpacara()) {
+            return [100, 0];
+        }
+
         $meetingDateStr = Carbon::parse($meeting->date)->format('Y-m-d');
         $meetingStartStr = $meeting->start_time ? trim((string) $meeting->start_time) : '00:00:00';
         $startTime = Carbon::parse($meetingDateStr . ' ' . $meetingStartStr, 'Asia/Makassar');
@@ -702,21 +934,36 @@ class MeetingController extends Controller
 
     public function store(Request $request)
     {
+        $category = strtolower((string) ($request->input('category') ?: Meeting::CATEGORY_RAPAT));
+        $isApelUpacara = in_array($category, [Meeting::CATEGORY_APEL, Meeting::CATEGORY_UPACARA], true);
+
         $request->validate([
             'title' => 'required|string|max:255',
+            'category' => 'nullable|in:rapat,apel,upacara',
             'date' => 'required|date',
             'start_time' => 'required',
             'mode' => 'nullable|in:luring,daring,hybrid',
-            'location_name' => 'required_unless:mode,daring|nullable|string|max:255',
+            'location_name' => $isApelUpacara ? 'nullable|string|max:255' : 'required_unless:mode,daring|nullable|string|max:255',
             'meeting_link' => 'nullable|url|max:500',
             'redeem_ttl_minutes' => 'nullable|integer|min:0|max:1440',
-            'target_type' => 'required|in:All,Specific'
+            'target_type' => $isApelUpacara ? 'nullable|in:All,Specific' : 'required|in:All,Specific',
+            'agenda' => 'nullable|string|max:1000',
         ]);
 
         $mode = strtolower((string) ($request->input('mode') ?: Meeting::MODE_LURING));
+        $targetType = $request->input('target_type') ?: 'All';
         $locationName = trim((string) $request->input('location_name', ''));
         if ($mode === Meeting::MODE_DARING && $locationName === '') {
             $locationName = 'Daring (Online)';
+        } elseif ($isApelUpacara && $locationName === '') {
+            $locationName = 'Halaman Kantor / Lapangan';
+        }
+
+        $agenda = trim((string) $request->input('agenda', ''));
+        if ($agenda === '' && $isApelUpacara) {
+            $agenda = $category === Meeting::CATEGORY_UPACARA
+                ? 'Pelaksanaan Upacara.'
+                : 'Pelaksanaan Apel rutin pegawai.';
         }
 
         $gpsLat = null;
@@ -735,21 +982,24 @@ class MeetingController extends Controller
 
         $supportsRedeem = in_array($mode, [Meeting::MODE_DARING, Meeting::MODE_HYBRID], true);
         $ttl = (int) $request->input('redeem_ttl_minutes', 0);
+        $defaultRadius = $isApelUpacara ? 150 : 100;
 
         $meeting = Meeting::create([
             'title' => $request->title,
-            'target_type' => $request->target_type,
+            'category' => $category,
+            'target_type' => $targetType,
             'mode' => $mode,
             'date' => $request->date,
             'start_time' => $request->start_time,
             'location_name' => $locationName,
             'meeting_link' => $supportsRedeem ? ($request->input('meeting_link') ?: null) : null,
-            'agenda' => $request->agenda,
+            'agenda' => $agenda !== '' ? $agenda : null,
             'gps_lat' => $gpsLat,
             'gps_lng' => $gpsLng,
             'open_time' => $request->open_time,
             'close_time' => $request->close_time,
-            'geofence_radius' => $request->geofence_radius ?: 100,
+            'geofence_radius' => $request->geofence_radius ?: $defaultRadius,
+            'current_qr_token' => $isApelUpacara ? \Str::random(32) : null,
             'redeem_code' => $supportsRedeem ? Meeting::generateUniqueRedeemCode() : null,
             'redeem_expires_at' => ($supportsRedeem && $ttl > 0) ? now('Asia/Makassar')->addMinutes($ttl) : null,
             'created_by' => auth()->id()
@@ -757,7 +1007,7 @@ class MeetingController extends Controller
 
         // Logika Pendaftaran Peserta (Invitations)
         $invitedIds = [];
-        if ($request->target_type === 'Specific' && $request->has('user_ids')) {
+        if ($targetType === 'Specific' && $request->has('user_ids')) {
             foreach ($request->user_ids as $userId) {
                 MeetingParticipant::create([
                     'meeting_id' => $meeting->id,
@@ -773,12 +1023,99 @@ class MeetingController extends Controller
             (new \App\Services\NotificationService())->notifyMeetingInvitation($meeting, $invitedIds);
         } catch (\Throwable $e) {}
 
-        $msg = 'Kegiatan SIPEGA (' . $meeting->modeLabel() . ') berhasil didaftarkan dengan target: ' . ($request->target_type === 'All' ? 'Seluruh Pegawai' : 'Undangan Terbatas');
+        $label = $isApelUpacara ? $meeting->categoryLabel() : 'Kegiatan SIPEGA';
+        $msg = "{$label} ({$meeting->modeLabel()}) berhasil didaftarkan dengan target: " . ($targetType === 'All' ? 'Seluruh Pegawai' : 'Undangan Terbatas');
         if ($meeting->redeem_code) {
             $msg .= ' • Redeem Code: ' . $meeting->formattedRedeemCode();
         }
 
-        return back()->with('success', $msg);
+        if ($request->boolean('open_qr')) {
+            return redirect()->route('admin.meetings.qr', $meeting->id)->with('success', $msg);
+        }
+
+        return back()->with('success', $msg)->with('created_meeting_id', $meeting->id);
+    }
+
+    /**
+     * Duplikat cepat kegiatan (Apel/Upacara/Rapat) untuk hari ini dengan 1 klik.
+     */
+    public function duplicateForToday(Request $request, $id)
+    {
+        $user = auth()->user();
+        if (!$this->isCommitteeUser($user)) {
+            abort(403, 'Hanya panitia/operator yang dapat menduplikasi kegiatan.');
+        }
+
+        $source = Meeting::findOrFail($id);
+        $request->validate([
+            'date' => 'nullable|date',
+        ]);
+
+        Carbon::setLocale('id');
+        $targetDate = $request->filled('date')
+            ? Carbon::parse($request->input('date'), 'Asia/Makassar')
+            : now('Asia/Makassar');
+        $dateStr = $targetDate->toDateString();
+        $dateLabel = $targetDate->translatedFormat('l, d F Y');
+
+        $baseTitle = trim((string) $source->title);
+        if (str_contains($baseTitle, ' - ')) {
+            $prefix = trim((string) preg_replace('/\s+-\s+[^-]+$/', '', $baseTitle));
+            $newTitle = $prefix !== '' ? "{$prefix} - {$dateLabel}" : $baseTitle;
+        } else {
+            $newTitle = "{$baseTitle} - {$dateLabel}";
+        }
+
+        $supportsRedeem = $source->supportsRedeemCode();
+        $newMeeting = Meeting::create([
+            'title' => $newTitle,
+            'category' => $source->category ?: Meeting::CATEGORY_RAPAT,
+            'target_type' => $source->target_type ?: 'All',
+            'mode' => $source->mode ?: Meeting::MODE_LURING,
+            'date' => $dateStr,
+            'start_time' => $source->start_time,
+            'open_time' => $source->open_time,
+            'close_time' => $source->close_time,
+            'location_name' => $source->location_name,
+            'meeting_link' => $supportsRedeem ? $source->meeting_link : null,
+            'agenda' => $source->agenda,
+            'gps_lat' => $source->gps_lat,
+            'gps_lng' => $source->gps_lng,
+            'geofence_radius' => $source->geofence_radius ?: 150,
+            'current_qr_token' => \Str::random(32),
+            'redeem_code' => $supportsRedeem ? Meeting::generateUniqueRedeemCode() : null,
+            'redeem_expires_at' => null,
+            'created_by' => $user->id,
+            'is_active' => true,
+        ]);
+
+        $invitedIds = [];
+        if (strtolower((string) $newMeeting->target_type) === 'specific') {
+            $invitedIds = MeetingParticipant::where('meeting_id', $source->id)->pluck('user_id')->all();
+            foreach ($invitedIds as $uid) {
+                MeetingParticipant::create([
+                    'meeting_id' => $newMeeting->id,
+                    'user_id' => $uid,
+                    'status' => 'Undangan',
+                    'is_mandatory' => true,
+                ]);
+            }
+        }
+
+        try {
+            (new \App\Services\NotificationService())->notifyMeetingInvitation($newMeeting, $invitedIds);
+        } catch (\Throwable $e) {}
+
+        $msg = "{$newMeeting->categoryLabel()} \"{$newMeeting->title}\" berhasil dibuat dari duplikasi.";
+        if ($newMeeting->redeem_code) {
+            $msg .= ' • Redeem Code: ' . $newMeeting->formattedRedeemCode();
+        }
+
+        if ($request->boolean('open_qr')) {
+            return redirect()->route('admin.meetings.qr', $newMeeting->id)->with('success', $msg);
+        }
+
+        return back()->with('success', $msg)->with('created_meeting_id', $newMeeting->id);
     }
 
     /**
@@ -808,6 +1145,7 @@ class MeetingController extends Controller
         $meeting = Meeting::findOrFail($id);
 
         $request->validate([
+            'category' => 'nullable|in:rapat,apel,upacara',
             'mode' => 'nullable|in:luring,daring,hybrid',
             'meeting_link' => 'nullable|url|max:500',
             'target_type' => 'nullable|in:All,Specific',
@@ -817,6 +1155,7 @@ class MeetingController extends Controller
 
         $data = $request->only([
             'title',
+            'category',
             'date',
             'start_time',
             'open_time',
@@ -828,6 +1167,9 @@ class MeetingController extends Controller
             'target_type',
             'is_active',
         ]);
+        if (empty($data['category'])) {
+            unset($data['category']);
+        }
 
         $newMode = strtolower((string) ($request->input('mode') ?: ($meeting->mode ?: Meeting::MODE_LURING)));
         $data['mode'] = $newMode;
@@ -935,7 +1277,12 @@ class MeetingController extends Controller
         $allUsers = \App\Models\User::where('is_active', true)->orderBy('name', 'asc')->get();
         $summary = $this->buildMeetingAttendanceSummary($meeting, $allUsers);
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.meeting_attendance', compact('meeting', 'summary'));
-        return $pdf->download('Daftar_Hadir_' . $meeting->id . '.pdf');
+        $prefix = match (strtolower((string) ($meeting->category ?? 'rapat'))) {
+            Meeting::CATEGORY_APEL => 'Daftar_Hadir_Apel_',
+            Meeting::CATEGORY_UPACARA => 'Daftar_Hadir_Upacara_',
+            default => 'Daftar_Hadir_',
+        };
+        return $pdf->download($prefix . $meeting->id . '.pdf');
     }
 
     /**

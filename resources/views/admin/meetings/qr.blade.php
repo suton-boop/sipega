@@ -1,8 +1,23 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-sipega-navy leading-tight">
-            {{ __('📸 QR Code Presensi Rapat SIPEGA') }}
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-semibold text-xl text-sipega-navy leading-tight">
+                @php
+                    $qrHeading = match (strtolower((string) ($meeting->category ?? 'rapat'))) {
+                        'apel' => '📸 QR Code Presensi Apel SIPEGA',
+                        'upacara' => '📸 QR Code Presensi Upacara SIPEGA',
+                        default => '📸 QR Code Presensi Rapat SIPEGA',
+                    };
+                    $backRoute = method_exists($meeting, 'isApelOrUpacara') && $meeting->isApelOrUpacara()
+                        ? route('attendance.apel', ['tab' => 'riwayat'])
+                        : route('attendance.index', ['tab' => 'riwayat']);
+                @endphp
+                {{ $qrHeading }}
+            </h2>
+            <a href="{{ $backRoute }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-sipega-navy rounded-xl text-[11px] font-black uppercase tracking-wider transition">
+                ← Kembali
+            </a>
+        </div>
     </x-slot>
 
     <div class="py-12">
@@ -113,7 +128,7 @@
                     </p>
                 @else
                     <p class="mt-4 text-gray-500 text-xs font-medium">
-                        Kegiatan ini berlangsung secara <b>Daring</b>. Peserta login ke SIPEGA → menu <b>Daftar Hadir Kegiatan</b> → masukkan Redeem Code di atas.
+                        Kegiatan ini berlangsung secara <b>Daring</b>. Peserta login ke SIPEGA → menu <b>{{ method_exists($meeting, 'isApelOrUpacara') && $meeting->isApelOrUpacara() ? 'Daftar Hadir Apel / Upacara' : 'Daftar Hadir Kegiatan' }}</b> → masukkan Redeem Code di atas.
                     </p>
                 @endif
 
